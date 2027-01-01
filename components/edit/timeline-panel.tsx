@@ -1,0 +1,319 @@
+"use client";
+
+// After Effects-style keyframe timeline: transport controls, adjustable
+// duration (5s–5min), a scrubable playhead and one row per animated track
+// with draggable keyframe diamonds.
+
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import {
+  Play,
+  Pause,
+  Square,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
+import { useEditorStore } from "@/lib/store";
+import {
+  TIMELINE_MAX_DURATION,
+  TIMELINE_MIN_DURATION,
+  clampTimelineDuration,
+  type Keyframe,
+} from "@/lib/keyframes";
+import { getAnimatableParam } from "@/lib/animatable-params";
+
+const fmtTime = (t: number) => {
+  const m = Math.floor(t / 60);
+  const s = t - m * 60;
+  return `${m}:${s.toFixed(1).padStart(4, "0")}`;
+};
+
+// Pick a tick interval that yields ~8–16 labels for the duration
+const tickInterval = (duration: number) => {
+  const candidates = [0.5, 1, 2, 5, 10, 15, 30, 60];
+  for (const c of candidates) {
+    if (duration / c <= 16) return c;
+  }
+  return 120;
+};
+
+function KeyframeDiamond({
+  kf,
+  duration,
+  selected,
+  onSelect,
+  onMove,
+  onDelete,
+}: {
+  kf: Keyframe;
+  duration: number;
+  selected: boolean;
+  onSelect: () => void;
+  onMove: (time: number) => void;
+  onDelete: () => void;
+}) {
+  const handlePointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    onSelect();
+    const parent = e.currentTarget.parentElement as HTMLElement;
+    const move = (ev: PointerEvent) => {
+      const rect = parent.getBoundingClientRect();
+      const t = Math.min(
+        duration,
+        Math.max(0, ((ev.clientX - rect.left) / rect.width) * duration),
+      );
+      onMove(Math.round(t * 100) / 100);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  return (
+    <button
+      onPointerDown={handlePointerDown}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        onDelete();
+      }}
+      title={`${fmtTime(kf.time)} — ${kf.value.toFixed(2)} (drag to move, double-click to delete)`}
+      className={`absolute top-1/2 h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rotate-45 cursor-grab transition-colors ${
+        selected
+          ? "bg-white shadow-[0_0_10px_rgba(255,255,255,0.8)]"
+          : "bg-white/70 hover:bg-white"
+      }`}
+      style={{ left: `${(kf.time / duration) * 100}%` }}
+    />
+  );
+}
+
+function TrackRow({
+  paramId,
+  duration,
+}: {
+  paramId: string;
+  duration: number;
+}) {
+  const track = useEditorStore((s) =>
+    s.tracks.find((t) => t.paramId === paramId),
+  );
+  const updateKeyframe = useEditorStore((s) => s.updateKeyframe);
+  const removeKeyframe = useEditorStore((s) => s.removeKeyframe);
+  const removeTrack = useEditorStore((s) => s.removeTrack);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  if (!track) return null;
+  const param = getAnimatableParam(paramId);
+  const selected = track.keyframes.find((k) => k.id === selectedId);
+  const decimals = param && param.step < 1 ? 2 : 0;
+
+  return (
+    <div className="relative flex h-8 items-center border-t border-white/[0.05]">
+      <div className="flex w-40 shrink-0 items-center gap-1 pl-3">
+        <span className="truncate text-[11px] tracking-[0.04em] text-white/50">
+          {param?.label ?? paramId}
+        </span>
+        <button
+          onClick={() => removeTrack(paramId)}
+          title="Remove track"
+          className="text-white/30 transition-colors hover:text-white/70">
+          <Trash2 size={11} />
+        </button>
+      </div>
+      <div className="relative h-full flex-1">
+        {track.keyframes.map((kf) => (
+          <KeyframeDiamond
+            key={kf.id}
+            kf={kf}
+            duration={duration}
+            selected={kf.id === selectedId}
+            onSelect={() => setSelectedId(kf.id)}
+            onMove={(time) => updateKeyframe(paramId, kf.id, { time })}
+            onDelete={() => {
+              removeKeyframe(paramId, kf.id);
+              setSelectedId(null);
+            }}
+          />
+        ))}
+      </div>
+      <div className="w-24 shrink-0 pr-3 text-right text-[11px] text-white/50 tabular-nums">
+        {selected
+          ? `↕ ${selected.value.toFixed(decimals)}`
+          : `${track.keyframes.length} kf`}
+      </div>
+    </div>
+  );
+}
+
+export function TimelinePanel() {
+  const timelineTime = useEditorStore((s) => s.timelineTime);
+  const timelineDuration = useEditorStore((s) => s.timelineDuration);
+  const isTimelinePlaying = useEditorStore((s) => s.isTimelinePlaying);
+  const tracks = useEditorStore((s) => s.tracks);
+  const setTimelineTime = useEditorStore((s) => s.setTimelineTime);
+  const setTimelineDuration = useEditorStore((s) => s.setTimelineDuration);
+  const playTimeline = useEditorStore((s) => s.playTimeline);
+  const pauseTimeline = useEditorStore((s) => s.pauseTimeline);
+  const stopTimeline = useEditorStore((s) => s.stopTimeline);
+  const clearTimeline = useEditorStore((s) => s.clearTimeline);
+
+  const [collapsed, setCollapsed] = useState(false);
+  const rulerRef = useRef<HTMLDivElement>(null);
+
+  const scrub = useCallback(
+    (clientX: number) => {
+      const el = rulerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const t =
+        ((clientX - rect.left) / rect.width) *
+        clampTimelineDuration(timelineDuration);
+      setTimelineTime(
+        Math.round(Math.min(timelineDuration, Math.max(0, t)) * 100) / 100,
+      );
+    },
+    [timelineDuration, setTimelineTime],
+  );
+
+  const startScrub = (e: React.PointerEvent) => {
+    pauseTimeline();
+    scrub(e.clientX);
+    const move = (ev: PointerEvent) => scrub(ev.clientX);
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  const ticks = useMemo(() => {
+    const interval = tickInterval(timelineDuration);
+    const out: number[] = [];
+    for (let t = 0; t <= timelineDuration + 1e-6; t += interval) {
+      out.push(Math.round(t * 10) / 10);
+    }
+    return out;
+  }, [timelineDuration]);
+
+  const playheadPct = (timelineTime / timelineDuration) * 100;
+
+  return (
+    <div className="border-t border-white/[0.08] bg-black/60 backdrop-blur-xl">
+      {/* Transport bar */}
+      <div className="flex items-center gap-3 px-3 py-2">
+        <button
+          onClick={() => setCollapsed((c) => !c)}
+          className="text-white/40 transition-colors hover:text-white/80"
+          title={collapsed ? "Expand timeline" : "Collapse timeline"}>
+          {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+
+        {!collapsed && (
+          <>
+            <button
+              onClick={() =>
+                isTimelinePlaying ? pauseTimeline() : playTimeline()
+              }
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.08] text-white/80 transition-all hover:bg-white/[0.16] hover:text-white"
+              title={isTimelinePlaying ? "Pause" : "Play"}>
+              {isTimelinePlaying ? (
+                <Pause size={13} />
+              ) : (
+                <Play size={13} className="ml-0.5" />
+              )}
+            </button>
+            <button
+              onClick={stopTimeline}
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.08] text-white/80 transition-all hover:bg-white/[0.16] hover:text-white"
+              title="Stop (back to 0:00)">
+              <Square size={11} />
+            </button>
+
+            <span className="w-28 text-[12px] text-white/70 tabular-nums">
+              {fmtTime(timelineTime)} / {fmtTime(timelineDuration)}
+            </span>
+
+            <label className="flex items-center gap-2 text-[11px] tracking-[0.06em] text-white/40">
+              DURATION
+              <input
+                type="range"
+                min={TIMELINE_MIN_DURATION}
+                max={TIMELINE_MAX_DURATION}
+                step={1}
+                value={timelineDuration}
+                onChange={(e) =>
+                  setTimelineDuration(parseFloat(e.target.value))
+                }
+                className="h-[3px] w-36 cursor-pointer appearance-none rounded-full bg-white/[0.12] [&::-webkit-slider-thumb]:h-[12px] [&::-webkit-slider-thumb]:w-[12px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white"
+              />
+              <span className="w-12 text-white/60 tabular-nums">
+                {timelineDuration}s
+              </span>
+            </label>
+
+            {tracks.length > 0 && (
+              <button
+                onClick={clearTimeline}
+                className="ml-auto text-[11px] tracking-[0.06em] text-white/35 transition-colors hover:text-white/70">
+                CLEAR ALL
+              </button>
+            )}
+            <span className="text-[11px] tracking-[0.06em] text-white/25">
+              TIMELINE
+            </span>
+          </>
+        )}
+      </div>
+
+      {!collapsed && (
+        <div className="pb-2">
+          {/* Ruler + playhead */}
+          <div
+            ref={rulerRef}
+            onPointerDown={startScrub}
+            className="relative ml-40 h-7 cursor-pointer border-t border-b border-white/[0.07] bg-white/[0.02] select-none">
+            {ticks.map((t) => (
+              <div
+                key={t}
+                className="absolute top-0 h-full border-l border-white/[0.09]"
+                style={{ left: `${(t / timelineDuration) * 100}%` }}>
+                <span className="ml-1 text-[9px] text-white/35 tabular-nums">
+                  {fmtTime(t)}
+                </span>
+              </div>
+            ))}
+            {/* Playhead */}
+            <div
+              className="pointer-events-none absolute top-0 h-full w-[2px] bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]"
+              style={{ left: `${playheadPct}%` }}>
+              <div className="absolute -top-[1px] -left-[5px] h-[10px] w-[12px] rounded-b-sm bg-white" />
+            </div>
+          </div>
+
+          {/* Track rows */}
+          {tracks.length === 0 ? (
+            <div className="flex h-8 items-center justify-center text-[11px] text-white/25">
+              No keyframes yet — use the ◆ button next to any parameter slider
+              to add keyframes at the playhead
+            </div>
+          ) : (
+            tracks.map((t) => (
+              <TrackRow
+                key={t.paramId}
+                paramId={t.paramId}
+                duration={timelineDuration}
+              />
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default TimelinePanel;

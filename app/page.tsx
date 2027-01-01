@@ -45,6 +45,7 @@ import { ModelPreview } from "@/components/previews/model-preview";
 import { EditManagers } from "@/components/edit/edit-managers";
 import { MinimalControls } from "@/components/edit/minimal-controls";
 import { MinimalExport } from "@/components/edit/minimal-export";
+import { TimelinePanel } from "@/components/edit/timeline-panel";
 import { CodeExport } from "@/components/edit/code-export";
 import { AsciiOverlay } from "@/components/edit/ascii-overlay";
 
@@ -797,6 +798,11 @@ export default function Home() {
 
               {/* ASCII effect overlay - real-time canvas samples WebGL canvas */}
               <AsciiOverlay sourceCanvasRef={canvasRef} />
+
+              {/* Keyframe timeline docked to the bottom of the viewport */}
+              <div className="absolute right-0 bottom-0 left-0 z-20">
+                <TimelinePanel />
+              </div>
 
               {isCompareMode && svgDataUrl && (
                 <>

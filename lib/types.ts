@@ -160,8 +160,6 @@ export interface ModelPreviewProps {
   environmentPreset: string;
   customHdriUrl: string | null;
   // Rendering options
-  autoRotate: boolean;
-  autoRotateSpeed: number;
   useBloom: boolean;
   bloomIntensity: number;
   bloomMipmapBlur: boolean;
@@ -190,10 +188,6 @@ export interface GeometryControlsProps {
   setBevelSegments: (segments: number) => void;
   bevelPreset: string;
   setBevelPreset: (preset: string) => void;
-  autoRotate: boolean;
-  setAutoRotate: (autoRotate: boolean) => void;
-  autoRotateSpeed: number;
-  setAutoRotateSpeed: (speed: number) => void;
 }
 
 // Props for material controls component

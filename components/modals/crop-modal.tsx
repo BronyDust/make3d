@@ -11,7 +11,6 @@ import { SimpleEnvironment } from "@/components/previews/environment-presets";
 import {
   EditorEffects,
   LightController,
-  ModelRotator,
   Plate,
   ShadowSoftnessController,
 } from "@/components/previews/model-preview";
@@ -443,8 +442,6 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
 
                   {store.plateEnabled && <Plate groupRef={modelGroupRef} />}
                 </group>
-
-                <ModelRotator groupRef={modelGroupRef} />
 
                 <EditorEffects isMobile={false} isSafariMobileDevice={false} />
               </SuspenseFallback>

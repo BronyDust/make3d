@@ -41,8 +41,6 @@ interface CodeOpts {
   useCustomColor: boolean;
   customColor: string;
   backgroundColor: string;
-  autoRotate: boolean;
-  autoRotateSpeed: number;
   useBloom: boolean;
   bloomIntensity: number;
   // Light
@@ -71,9 +69,6 @@ interface CodeOpts {
   saturation: number;
   cameraFov: number;
   sceneGridEnabled: boolean;
-  rotationSpeedX: number;
-  rotationSpeedY: number;
-  rotationSpeedZ: number;
   positionOffsetX: number;
   positionOffsetY: number;
   positionOffsetZ: number;
@@ -122,10 +117,6 @@ function generateHTML(o: CodeOpts): string {
       );
     }
   }
-
-  const autoRotateCode = o.autoRotate
-    ? `controls.autoRotate = true;\ncontrols.autoRotateSpeed = ${o.autoRotateSpeed.toFixed(1)};`
-    : `// controls.autoRotate = true;`;
 
   const materialBlock = o.useCustomColor
     ? `// Single color for all paths
@@ -269,15 +260,6 @@ composer.addPass(new OutputPass());`
     ? "\n  composer.setSize(window.innerWidth, window.innerHeight);"
     : "";
 
-  const rotationBlock =
-    o.rotationSpeedX !== 0 || o.rotationSpeedY !== 0 || o.rotationSpeedZ !== 0
-      ? `
-  // Per-axis rotation from Rotation panel
-  group.rotation.x += ${o.rotationSpeedX.toFixed(3)} * delta;
-  group.rotation.y += ${o.rotationSpeedY.toFixed(3)} * delta;
-  group.rotation.z += ${o.rotationSpeedZ.toFixed(3)} * delta;`
-      : "";
-
   const asciiBlock =
     o.effectType === "ascii"
       ? `
@@ -415,7 +397,6 @@ camera.position.set(0, 0, 150);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.05;
-${autoRotateCode}
 
 // ─── Lighting ─────────────────────────────────────────
 // Single point light on a sphere around the model's centre;
@@ -496,7 +477,7 @@ window.addEventListener('resize', () => {
 const clock = new THREE.Clock();
 (function animate() {
   requestAnimationFrame(animate);
-  const delta = clock.getDelta();${rotationBlock}
+  const delta = clock.getDelta();
   controls.update();
   ${renderCall}${o.effectType === "ascii" ? "\n  updateAscii();" : ""}
 })();
@@ -529,8 +510,6 @@ export function CodeExport({
   const useCustomColor = useEditorStore((s) => s.useCustomColor);
   const customColor = useEditorStore((s) => s.customColor);
   const backgroundColor = useEditorStore((s) => s.backgroundColor);
-  const autoRotate = useEditorStore((s) => s.autoRotate);
-  const autoRotateSpeed = useEditorStore((s) => s.autoRotateSpeed);
   const useBloom = useEditorStore((s) => s.useBloom);
   const bloomIntensity = useEditorStore((s) => s.bloomIntensity);
 
@@ -560,9 +539,6 @@ export function CodeExport({
   const saturation = useEditorStore((s) => s.saturation);
   const cameraFov = useEditorStore((s) => s.cameraFov);
   const sceneGridEnabled = useEditorStore((s) => s.sceneGridEnabled);
-  const rotationSpeedX = useEditorStore((s) => s.rotationSpeedX);
-  const rotationSpeedY = useEditorStore((s) => s.rotationSpeedY);
-  const rotationSpeedZ = useEditorStore((s) => s.rotationSpeedZ);
   const positionOffsetX = useEditorStore((s) => s.positionOffsetX);
   const positionOffsetY = useEditorStore((s) => s.positionOffsetY);
   const positionOffsetZ = useEditorStore((s) => s.positionOffsetZ);
@@ -584,8 +560,6 @@ export function CodeExport({
       useCustomColor,
       customColor,
       backgroundColor,
-      autoRotate,
-      autoRotateSpeed,
       useBloom,
       bloomIntensity,
       lightColor,
@@ -613,9 +587,6 @@ export function CodeExport({
       saturation,
       cameraFov,
       sceneGridEnabled,
-      rotationSpeedX,
-      rotationSpeedY,
-      rotationSpeedZ,
       positionOffsetX,
       positionOffsetY,
       positionOffsetZ,
@@ -635,8 +606,6 @@ export function CodeExport({
     useCustomColor,
     customColor,
     backgroundColor,
-    autoRotate,
-    autoRotateSpeed,
     useBloom,
     bloomIntensity,
     lightColor,
@@ -664,9 +633,6 @@ export function CodeExport({
     saturation,
     cameraFov,
     sceneGridEnabled,
-    rotationSpeedX,
-    rotationSpeedY,
-    rotationSpeedZ,
     positionOffsetX,
     positionOffsetY,
     positionOffsetZ,
