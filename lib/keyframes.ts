@@ -95,7 +95,7 @@ export const TIMELINE_MIN_DURATION = 5; // seconds
 export const TIMELINE_MAX_DURATION = 300; // 5 minutes
 
 /** Playhead resolution: positions snap to 10 ms steps (scrub + playback). */
-export const TIMELINE_QUANTUM = 0.01; // seconds
+export const TIMELINE_QUANTUM = 0.1; // seconds
 
 export const quantizeTimelineTime = (t: number) =>
   Math.round(t / TIMELINE_QUANTUM) * TIMELINE_QUANTUM;
