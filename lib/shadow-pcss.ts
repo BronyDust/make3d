@@ -208,8 +208,34 @@ export const resetShadowMaterials = (
 // the shader fails to compile with "function already has a body". So the
 // patch is applied once per size and reference-counted; it is restored only
 // when the last user unmounts.
-let originalChunk: string | null = null;
-let appliedSize = -1;
+//
+// The pristine chunk and applied-size are stored ON the THREE module, not in
+// module-level variables: dev HMR re-evaluates this module (resetting its
+// variables) while THREE keeps its state — without this, the next patch
+// would inject the GLSL into the already-patched chunk and shaders would
+// fail to compile until a full reload.
+const PRISTINE_KEY = "__pcssPristineShadowmapChunk";
+const PATCH_MARKER = "PCSSPointShadow";
+
+const shadowChunkState = () => {
+  const store = THREE.ShaderChunk as unknown as Record<string, unknown>;
+  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
+  if (!store[PRISTINE_KEY] && !chunk.includes(PATCH_MARKER)) {
+    store[PRISTINE_KEY] = chunk;
+  }
+  return {
+    pristine: (store[PRISTINE_KEY] as string) ?? chunk,
+    get appliedSize() {
+      return (store.__pcssAppliedSize as number) ?? -1;
+    },
+    set appliedSize(v: number) {
+      store.__pcssAppliedSize = v;
+    },
+    isPatched: () =>
+      THREE.ShaderChunk.shadowmap_pars_fragment.includes(PATCH_MARKER),
+  };
+};
+
 let pcssRefCount = 0;
 
 export const acquirePcssShadow = (
@@ -228,10 +254,10 @@ export const acquirePcssShadow = (
     pcssRefCount--;
     if (pcssRefCount <= 0) {
       pcssRefCount = 0;
-      if (originalChunk) {
-        THREE.ShaderChunk.shadowmap_pars_fragment = originalChunk;
-        originalChunk = null;
-        appliedSize = -1;
+      const state = shadowChunkState();
+      if (state.isPatched()) {
+        THREE.ShaderChunk.shadowmap_pars_fragment = state.pristine;
+        state.appliedSize = -1;
         resetShadowMaterials(gl, scene, camera);
       }
     }
@@ -239,14 +265,13 @@ export const acquirePcssShadow = (
 };
 
 const ensurePatched = (size: number, samples: number) => {
-  if (size === appliedSize) return;
-  if (!originalChunk) {
-    originalChunk = THREE.ShaderChunk.shadowmap_pars_fragment;
-  }
+  const state = shadowChunkState();
+  // Idempotent: skip only when the live chunk is actually the patch we want
+  if (size === state.appliedSize && state.isPatched()) return;
   THREE.ShaderChunk.shadowmap_pars_fragment = patchShadowChunk(
-    originalChunk,
+    state.pristine,
     size,
     samples,
   );
-  appliedSize = size;
+  state.appliedSize = size;
 };
