@@ -204,6 +204,27 @@ export function TimelinePanel() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  // "k" collapses/expands the timeline panel in any state (without
+  // modifier keys, and ignored while typing in inputs)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "k" && e.key !== "K" && e.key !== "л") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      )
+        return;
+      e.preventDefault();
+      setCollapsed((c) => !c);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   // Timeline shortcuts (only while the panel is expanded): Space toggles
   // playback; ArrowLeft/Right nudge the playhead by one quantum. Skipped
   // while typing in inputs.
