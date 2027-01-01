@@ -11,7 +11,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns2,
-  Upload,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -32,6 +31,11 @@ import {
   VECTO3D_SVG,
 } from "@/components/data/raw-svgs";
 import { sanitizeSvgForPreview, isValidSvg } from "@/lib/svg-sanitizer";
+import {
+  PROJECT_FILE_EXTENSION,
+  restoreProjectFile,
+  saveProjectFile,
+} from "@/lib/project-file";
 
 import { useEditorStore } from "@/lib/store";
 import {
@@ -229,6 +233,7 @@ export default function Home() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const changeInputRef = useRef<HTMLInputElement>(null);
+  const openProjectInputRef = useRef<HTMLInputElement>(null);
   const dropZoneRef = useRef<HTMLDivElement>(null);
   const modelGroupRef = useRef<THREE.Group | null>(null);
   const modelRef = useRef<THREE.Group | null>(null);
@@ -470,6 +475,22 @@ export default function Home() {
     }
   };
 
+  const handleSaveProject = () => {
+    saveProjectFile(useEditorStore.getState());
+    toast.success(`PROJECT SAVED AS ${PROJECT_FILE_EXTENSION.toUpperCase()}`);
+  };
+
+  const handleOpenProject = async (file: File) => {
+    try {
+      await restoreProjectFile(file);
+      setIsCompareMode(false);
+      toast.success("PROJECT RESTORED");
+    } catch (error) {
+      console.error("Failed to open project file:", error);
+      toast.error("INVALID PROJECT FILE");
+    }
+  };
+
   if (!isClientMounted) return null;
 
   if (showSafariWarning && !safariDismissed) {
@@ -527,6 +548,26 @@ export default function Home() {
         }}
       />
 
+      {/* File input for OPEN — off-screen, not display:none */}
+      <input
+        type="file"
+        ref={openProjectInputRef}
+        accept={PROJECT_FILE_EXTENSION}
+        style={{
+          position: "fixed",
+          top: "-9999px",
+          left: "-9999px",
+          opacity: 0,
+          width: 0,
+          height: 0,
+        }}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void handleOpenProject(file);
+          e.target.value = "";
+        }}
+      />
+
       {/* PREVIEW PANEL */}
       <div className="flex flex-1 flex-col">
         {/* Header */}
@@ -568,46 +609,31 @@ export default function Home() {
                 3D
               </span>
             </span>
-          </div>
-          <div className="flex items-center gap-2">
-            {!showUploadUI && (
-              <>
+            {/* Menu-style buttons — like File/View in desktop apps */}
+            <nav className="ml-4 flex items-center gap-4">
+              <button
+                onClick={handleSaveProject}
+                className="text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
+                title="Save project">
+                Save
+              </button>
+              <button
+                onClick={() => openProjectInputRef.current?.click()}
+                className="text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
+                title="Open project">
+                Open
+              </button>
+              {!showUploadUI && (
                 <button
                   onClick={() => changeInputRef.current?.click()}
-                  className="flex items-center gap-1.5 px-2 py-1.5 text-[12px] font-medium tracking-[0.08em] text-white/55 transition-all duration-200 hover:bg-white/[0.07] hover:text-white/90 sm:gap-2 sm:px-3"
-                  style={{
-                    border: "1px solid rgba(255,255,255,0.12)",
-                    borderRadius: "3px",
-                  }}
+                  className="text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
                   title="Change SVG">
-                  <Upload className="h-3 w-3" />
-                  <span className="hidden sm:inline">CHANGE</span>
+                  Change
                 </button>
-                <button
-                  onClick={() => {
-                    setIsCompareMode((v) => !v);
-                    setDividerPos(50);
-                  }}
-                  className="flex items-center gap-1.5 px-2 py-1.5 text-[12px] font-medium tracking-[0.08em] transition-all duration-200 sm:gap-2 sm:px-3"
-                  style={{
-                    border: isCompareMode
-                      ? "1px solid rgba(255,255,255,0.8)"
-                      : "1px solid rgba(255,255,255,0.12)",
-                    borderRadius: "3px",
-                    background: isCompareMode
-                      ? "rgba(255,255,255,0.92)"
-                      : "transparent",
-                    color: isCompareMode ? "#000" : "rgba(255,255,255,0.5)",
-                    boxShadow: isCompareMode
-                      ? "0 0 16px rgba(255,255,255,0.2)"
-                      : "none",
-                  }}
-                  title="Compare before/after">
-                  <Columns2 className="h-3 w-3" />
-                  <span className="hidden sm:inline">COMPARE</span>
-                </button>
-              </>
-            )}
+              )}
+            </nav>
+          </div>
+          <div className="flex items-center gap-2">
             <div
               style={{
                 width: "1px",
@@ -616,6 +642,17 @@ export default function Home() {
                 margin: "0 4px",
               }}
             />
+            {!showUploadUI && (
+              <button
+                onClick={() => {
+                  setIsCompareMode((v) => !v);
+                  setDividerPos(50);
+                }}
+                className={`flex h-7 w-7 items-center justify-center rounded transition-all duration-200 hover:bg-white/[0.07] ${isCompareMode ? "text-white/90" : "text-white/35 hover:text-white/70"}`}
+                title="Compare before/after">
+                <Columns2 className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               onClick={handleReset}
               className="flex h-7 w-7 items-center justify-center rounded text-white/35 transition-all duration-200 hover:bg-white/[0.07] hover:text-white/70"
