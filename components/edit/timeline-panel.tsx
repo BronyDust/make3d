@@ -26,6 +26,7 @@ import { useEditorStore } from "@/lib/store";
 import {
   TIMELINE_MAX_DURATION,
   TIMELINE_MIN_DURATION,
+  TIMELINE_QUANTUM,
   quantizeTimelineTime,
   type Keyframe,
 } from "@/lib/keyframes";
@@ -202,6 +203,35 @@ export function TimelinePanel() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // Timeline shortcuts (only while the panel is expanded): Space toggles
+  // playback; ArrowLeft/Right nudge the playhead by one quantum. Skipped
+  // while typing in inputs.
+  useEffect(() => {
+    if (collapsed) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      )
+        return;
+      const store = useEditorStore.getState();
+      if (e.key === " ") {
+        e.preventDefault();
+        store.isTimelinePlaying ? store.pauseTimeline() : store.playTimeline();
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        e.preventDefault();
+        const step = TIMELINE_QUANTUM * (e.key === "ArrowRight" ? 1 : -1);
+        const t = quantizeTimelineTime(store.timelineTime + step);
+        store.setTimelineTime(Math.min(store.timelineDuration, Math.max(0, t)));
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [collapsed]);
 
   // Wheel routing: over the keyframe/ruler area the wheel scrolls the
   // timeline horizontally; over the parameter list it scrolls the list
