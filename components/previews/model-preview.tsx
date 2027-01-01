@@ -22,6 +22,9 @@ import {
 } from "@/lib/light-diffusion";
 import { memoryManager } from "@/lib/memory-manager";
 import { acquirePcssShadow } from "@/lib/shadow-pcss";
+import { clampTimelineDuration, quantizeTimelineTime } from "@/lib/keyframes";
+import { applySampledValues } from "@/lib/animatable-params";
+import { exportRenderBridge } from "@/lib/webm-exporter";
 
 // Detect Safari mobile for performance optimizations
 const isSafariMobile = (): boolean => {
@@ -159,6 +162,9 @@ function CameraController({
     if (!controls) return;
     const sync = () => {
       if (applying.current) return;
+      // During timeline playback the camera is keyframe-driven; writing the
+      // controls' state back would fight the animation
+      if (useEditorStore.getState().isTimelinePlaying) return;
       const now = performance.now();
       if (now - lastSync.current < 100) return;
       lastSync.current = now;
@@ -281,44 +287,68 @@ export function LightController() {
   );
 }
 
-// Applies the model's base rotation plus per-axis rotation speeds. Speeds
-// accumulate in a ref each frame; the base rotation comes from the store, so
-// the two compose cleanly instead of the frame loop overwriting React props.
-export function ModelRotator({
-  groupRef,
-}: {
-  groupRef: React.RefObject<THREE.Group | null>;
-}) {
-  const rotationSpeedX = useEditorStore((s) => s.rotationSpeedX);
-  const rotationSpeedY = useEditorStore((s) => s.rotationSpeedY);
-  const rotationSpeedZ = useEditorStore((s) => s.rotationSpeedZ);
-  const baseX = useEditorStore((s) => s.modelRotationX);
-  const baseY = useEditorStore((s) => s.modelRotationY);
-  const baseZ = useEditorStore((s) => s.modelRotationZ);
-  const acc = useRef(new THREE.Euler());
+// Drives keyframe playback: advances the timeline clock each frame while
+// playing and applies the sampled parameter values through the animatable
+// registry. Also applies sampled values when the playhead is scrubbed
+// (timelineTime changes while paused)
+export function TimelineController() {
+  const timelineTime = useEditorStore((s) => s.timelineTime);
+  const isTimelinePlaying = useEditorStore((s) => s.isTimelinePlaying);
+  // Raw (unquantized) clock: quantizing the accumulated value each frame
+  // would stall playback whenever the frame delta is smaller than the
+  // quantum (round(0.016 / 0.1) = 0 forever)
+  const rawTimeRef = useRef(timelineTime);
 
+  // Keep the clock in a ref so playback never re-renders on its own; the
+  // store write per frame is what updates the playhead UI
   useEffect(() => {
-    const g = groupRef.current;
-    if (!g) return;
-    g.rotation.set(
-      baseX + acc.current.x,
-      baseY + acc.current.y,
-      baseZ + acc.current.z,
-    );
-  }, [groupRef, baseX, baseY, baseZ]);
+    rawTimeRef.current = timelineTime;
+  }, [timelineTime]);
+
+  const applySampled = () =>
+    applySampledValues(useEditorStore.getState().timelineTime);
+
+  // Scrubbing: when paused, any playhead change re-applies sampled values
+  useEffect(() => {
+    if (!isTimelinePlaying) applySampled();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timelineTime, isTimelinePlaying]);
 
   useFrame((_, delta) => {
-    const g = groupRef.current;
-    if (!g) return;
-    acc.current.x += rotationSpeedX * delta;
-    acc.current.y += rotationSpeedY * delta;
-    acc.current.z += rotationSpeedZ * delta;
-    g.rotation.set(
-      baseX + acc.current.x,
-      baseY + acc.current.y,
-      baseZ + acc.current.z,
-    );
+    if (!isTimelinePlaying) return;
+    const store = useEditorStore.getState();
+    const duration = clampTimelineDuration(store.timelineDuration);
+    let raw = rawTimeRef.current + delta;
+    if (raw >= duration) raw = 0; // loop
+    rawTimeRef.current = raw;
+    // The animation itself is sampled at the RAW time — the quantum only
+    // applies to the playhead display, otherwise the scene would visibly
+    // step at the quantum instead of moving smoothly
+    applySampledValues(raw);
+    // The playhead UI snaps to the quantum; only write the store when the
+    // snapped value changes (roughly every 6th frame at a 0.1 s quantum)
+    const next = quantizeTimelineTime(raw);
+    if (next !== store.timelineTime) store.setTimelineTime(next);
   });
+  return null;
+}
+
+// Exposes the offline WebM renderer a way to render any timeline time through
+// this canvas: sets the time, applies the sampled keyframe values, and lets
+// r3f's render loop draw the committed state (the exporter waits for that)
+function ExportRenderer() {
+  const { gl } = useThree();
+  useEffect(() => {
+    exportRenderBridge.current = (time: number) => {
+      const store = useEditorStore.getState();
+      store.setTimelineTime(time);
+      applySampledValues(time);
+      return gl.domElement;
+    };
+    return () => {
+      exportRenderBridge.current = null;
+    };
+  }, [gl]);
   return null;
 }
 
@@ -607,8 +637,6 @@ export const ModelPreview = React.memo<ModelPreviewProps>(
       (state) => state.environmentPreset,
     );
     const customHdriUrl = useEditorStore((state) => state.customHdriUrl);
-    const autoRotate = useEditorStore((state) => state.autoRotate);
-    const autoRotateSpeed = useEditorStore((state) => state.autoRotateSpeed);
     const sceneGridEnabled = useEditorStore((s) => s.sceneGridEnabled);
     const plateEnabled = useEditorStore((s) => s.plateEnabled);
     const lightRenderShadows = useEditorStore((s) => s.lightRenderShadows);
@@ -775,7 +803,8 @@ export const ModelPreview = React.memo<ModelPreviewProps>(
             {plateEnabled && <Plate groupRef={modelGroupRef} />}
           </group>
 
-          <ModelRotator groupRef={modelGroupRef} />
+          <TimelineController />
+          <ExportRenderer />
         </Suspense>
 
         <EditorEffects
@@ -785,8 +814,6 @@ export const ModelPreview = React.memo<ModelPreviewProps>(
 
         <OrbitControls
           ref={orbitRef}
-          autoRotate={isSafariMobileDevice ? false : autoRotate}
-          autoRotateSpeed={autoRotateSpeed}
           minDistance={isMobile ? 80 : 50}
           maxDistance={isMobile ? 500 : 400}
           enablePan={true}

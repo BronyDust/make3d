@@ -1,5 +1,12 @@
 import { create } from "zustand";
 import { MATERIAL_PRESETS, LIGHT_MODE_COLOR } from "@/lib/constants";
+import {
+  clampTimelineDuration,
+  sortKeyframes,
+  upsertKeyframe,
+  type Keyframe,
+  type Track,
+} from "@/lib/keyframes";
 
 // Below π (which would light a white facing surface to full albedo on its
 // own, since decay is 0) because the environment lighting adds on top
@@ -54,29 +61,27 @@ interface EditorState {
   backgroundColor: string;
   solidColorPreset: string;
 
-  // Animation Options
-  autoRotate: boolean;
-  autoRotateSpeed: number;
-
   // Display Options
   isFullscreen: boolean;
   useBloom: boolean;
   bloomIntensity: number;
   bloomMipmapBlur: boolean;
 
-  // Recording Options
-  isRecording: boolean;
-  recordingDuration: number;
-  recordingStartTime: number | null;
-  recordingProgress: number;
-  recordingElapsedTime: number;
-  recordingFormat: "mp4" | "gif" | null;
-  recordingStatus: "idle" | "recording" | "processing" | "complete" | "error";
+  // Keyframe Timeline (see lib/keyframes.ts)
+  timelineDuration: number;
+  timelineTime: number;
+  isTimelinePlaying: boolean;
+  tracks: Track[];
+  // Currently selected keyframe on the timeline (Backspace/Delete removes it)
+  selectedKeyframe: { paramId: string; keyframeId: string } | null;
 
-  // Video Modal State
+  // WebM Export (lib/webm-exporter.ts)
+  videoExportStatus: "idle" | "rendering" | "complete" | "error";
+  videoExportProgress: number;
+
+  // Video Result Modal State
   videoModalOpen: boolean;
   completedVideoBlob: Blob | null;
-  completedVideoFormat: "mp4" | "gif" | null;
   completedVideoFileName: string | null;
 
   // --- NEW STATE ---
@@ -139,11 +144,6 @@ interface EditorState {
   plateUseCustomColor: boolean;
   plateCustomColor: string;
 
-  // Rotation per-axis
-  rotationSpeedX: number;
-  rotationSpeedY: number;
-  rotationSpeedZ: number;
-
   // Position offset
   positionOffsetX: number;
   positionOffsetY: number;
@@ -189,30 +189,38 @@ interface EditorState {
   setBackgroundColor: (color: string) => void;
   setSolidColorPreset: (preset: string) => void;
 
-  setAutoRotate: (rotate: boolean) => void;
-  setAutoRotateSpeed: (speed: number) => void;
-
   setIsFullscreen: (fullscreen: boolean) => void;
   setUseBloom: (bloom: boolean) => void;
   setBloomIntensity: (intensity: number) => void;
   setBloomMipmapBlur: (blur: boolean) => void;
 
-  setIsRecording: (recording: boolean) => void;
-  setRecordingDuration: (duration: number) => void;
-  setRecordingStartTime: (time: number | null) => void;
-  setRecordingProgress: (progress: number, elapsedTime: number) => void;
-  setRecordingFormat: (format: "mp4" | "gif" | null) => void;
-  setRecordingStatus: (
-    status: "idle" | "recording" | "processing" | "complete" | "error",
+  // Timeline actions
+  setTimelineDuration: (duration: number) => void;
+  setTimelineTime: (time: number) => void;
+  playTimeline: () => void;
+  pauseTimeline: () => void;
+  stopTimeline: () => void;
+  addKeyframe: (paramId: string, time: number, value: number) => void;
+  updateKeyframe: (
+    paramId: string,
+    keyframeId: string,
+    patch: Partial<Pick<Keyframe, "time" | "value">>,
   ) => void;
-  resetRecordingState: () => void;
+  selectKeyframe: (
+    selection: { paramId: string; keyframeId: string } | null,
+  ) => void;
+  removeKeyframe: (paramId: string, keyframeId: string) => void;
+  removeTrack: (paramId: string) => void;
+  clearTimeline: () => void;
+
+  // WebM export actions
+  setVideoExportStatus: (
+    status: "idle" | "rendering" | "complete" | "error",
+  ) => void;
+  setVideoExportProgress: (progress: number) => void;
 
   setVideoModalOpen: (open: boolean) => void;
-  setCompletedVideo: (
-    blob: Blob | null,
-    format: "mp4" | "gif" | null,
-    fileName: string | null,
-  ) => void;
+  setCompletedVideo: (blob: Blob | null, fileName: string | null) => void;
   clearCompletedVideo: () => void;
 
   // Light actions
@@ -262,10 +270,6 @@ interface EditorState {
   setPlateEnvMapIntensity: (v: number) => void;
   setPlateUseCustomColor: (v: boolean) => void;
   setPlateCustomColor: (v: string) => void;
-
-  setRotationSpeedX: (v: number) => void;
-  setRotationSpeedY: (v: number) => void;
-  setRotationSpeedZ: (v: number) => void;
 
   setPositionOffsetX: (v: number) => void;
   setPositionOffsetY: (v: number) => void;
@@ -318,25 +322,22 @@ export const useEditorStore = create<EditorState>((set) => ({
   backgroundColor: "#111114",
   solidColorPreset: "dark",
 
-  autoRotate: true,
-  autoRotateSpeed: 3,
-
   isFullscreen: false,
   useBloom: false,
   bloomIntensity: 1.0,
   bloomMipmapBlur: true,
 
-  isRecording: false,
-  recordingDuration: 0,
-  recordingStartTime: null,
-  recordingProgress: 0,
-  recordingElapsedTime: 0,
-  recordingFormat: null,
-  recordingStatus: "idle",
+  timelineDuration: 10,
+  timelineTime: 0,
+  isTimelinePlaying: false,
+  tracks: [],
+  selectedKeyframe: null,
+
+  videoExportStatus: "idle",
+  videoExportProgress: 0,
 
   videoModalOpen: false,
   completedVideoBlob: null,
-  completedVideoFormat: null,
   completedVideoFileName: null,
 
   // New initial state
@@ -387,10 +388,6 @@ export const useEditorStore = create<EditorState>((set) => ({
   plateUseCustomColor: false,
   plateCustomColor: "#ffffff",
 
-  rotationSpeedX: 0,
-  rotationSpeedY: 0,
-  rotationSpeedZ: 0,
-
   positionOffsetX: 0,
   positionOffsetY: 0,
   positionOffsetZ: 0,
@@ -437,41 +434,91 @@ export const useEditorStore = create<EditorState>((set) => ({
   setBackgroundColor: (color) => set({ backgroundColor: color }),
   setSolidColorPreset: (preset) => set({ solidColorPreset: preset }),
 
-  setAutoRotate: (rotate) => set({ autoRotate: rotate }),
-  setAutoRotateSpeed: (speed) => set({ autoRotateSpeed: speed }),
-
   setIsFullscreen: (fullscreen) => set({ isFullscreen: fullscreen }),
   setUseBloom: (bloom) => set({ useBloom: bloom }),
   setBloomIntensity: (intensity) => set({ bloomIntensity: intensity }),
   setBloomMipmapBlur: (blur) => set({ bloomMipmapBlur: blur }),
 
-  setIsRecording: (recording) => set({ isRecording: recording }),
-  setRecordingDuration: (duration) => set({ recordingDuration: duration }),
-  setRecordingStartTime: (time) => set({ recordingStartTime: time }),
-  setRecordingProgress: (progress, elapsedTime) =>
-    set({ recordingProgress: progress, recordingElapsedTime: elapsedTime }),
-  setRecordingFormat: (format) => set({ recordingFormat: format }),
-  setRecordingStatus: (status) => set({ recordingStatus: status }),
-  resetRecordingState: () =>
-    set({
-      isRecording: false,
-      recordingProgress: 0,
-      recordingElapsedTime: 0,
-      recordingFormat: null,
-      recordingStatus: "idle",
+  // Timeline actions
+  setTimelineDuration: (duration) =>
+    set({ timelineDuration: clampTimelineDuration(duration) }),
+  setTimelineTime: (time) => set({ timelineTime: time }),
+  playTimeline: () => set({ isTimelinePlaying: true }),
+  pauseTimeline: () => set({ isTimelinePlaying: false }),
+  stopTimeline: () => set({ isTimelinePlaying: false, timelineTime: 0 }),
+  addKeyframe: (paramId, time, value) =>
+    set((state) => {
+      const existing = state.tracks.find((t) => t.paramId === paramId);
+      if (existing) {
+        return {
+          tracks: state.tracks.map((t) =>
+            t.paramId === paramId
+              ? { ...t, keyframes: upsertKeyframe(t.keyframes, time, value) }
+              : t,
+          ),
+        };
+      }
+      return {
+        tracks: [
+          ...state.tracks,
+          { paramId, keyframes: upsertKeyframe([], time, value) },
+        ],
+      };
     }),
+  updateKeyframe: (paramId, keyframeId, patch) =>
+    set((state) => ({
+      tracks: state.tracks.map((t) =>
+        t.paramId === paramId
+          ? {
+              ...t,
+              keyframes: sortKeyframes(
+                t.keyframes.map((k) =>
+                  k.id === keyframeId ? { ...k, ...patch } : k,
+                ),
+              ),
+            }
+          : t,
+      ),
+    })),
+  selectKeyframe: (selection) => set({ selectedKeyframe: selection }),
+  removeKeyframe: (paramId, keyframeId) =>
+    set((state) => ({
+      selectedKeyframe:
+        state.selectedKeyframe?.paramId === paramId &&
+        state.selectedKeyframe.keyframeId === keyframeId
+          ? null
+          : state.selectedKeyframe,
+      tracks: state.tracks
+        .map((t) =>
+          t.paramId === paramId
+            ? {
+                ...t,
+                keyframes: t.keyframes.filter((k) => k.id !== keyframeId),
+              }
+            : t,
+        )
+        .filter((t) => t.keyframes.length > 0),
+    })),
+  removeTrack: (paramId) =>
+    set((state) => ({
+      tracks: state.tracks.filter((t) => t.paramId !== paramId),
+    })),
+  clearTimeline: () =>
+    set({ tracks: [], timelineTime: 0, isTimelinePlaying: false }),
+
+  // WebM export actions
+  setVideoExportStatus: (status) => set({ videoExportStatus: status }),
+  setVideoExportProgress: (progress) => set({ videoExportProgress: progress }),
 
   setVideoModalOpen: (open) => set({ videoModalOpen: open }),
-  setCompletedVideo: (blob, format, fileName) =>
+  setCompletedVideo: (blob, fileName) =>
     set({
       completedVideoBlob: blob,
-      completedVideoFormat: format,
       completedVideoFileName: fileName,
     }),
   clearCompletedVideo: () =>
     set({
       completedVideoBlob: null,
-      completedVideoFormat: null,
       completedVideoFileName: null,
     }),
 
@@ -523,10 +570,6 @@ export const useEditorStore = create<EditorState>((set) => ({
   setPlateEnvMapIntensity: (v) => set({ plateEnvMapIntensity: v }),
   setPlateUseCustomColor: (v) => set({ plateUseCustomColor: v }),
   setPlateCustomColor: (v) => set({ plateCustomColor: v }),
-
-  setRotationSpeedX: (v) => set({ rotationSpeedX: v }),
-  setRotationSpeedY: (v) => set({ rotationSpeedY: v }),
-  setRotationSpeedZ: (v) => set({ rotationSpeedZ: v }),
 
   setPositionOffsetX: (v) => set({ positionOffsetX: v }),
   setPositionOffsetY: (v) => set({ positionOffsetY: v }),
@@ -595,13 +638,9 @@ export const useEditorStore = create<EditorState>((set) => ({
 
       userSelectedBackground: false,
 
-      autoRotate: true,
-      autoRotateSpeed: 3,
-
       useBloom: false,
       bloomIntensity: 1.0,
       bloomMipmapBlur: true,
-
       lightColor: "#ffffff",
       lightIntensity: DEFAULT_LIGHT_INTENSITY,
       lightDistance: 50,
@@ -648,12 +687,16 @@ export const useEditorStore = create<EditorState>((set) => ({
       plateUseCustomColor: false,
       plateCustomColor: "#ffffff",
 
-      rotationSpeedX: 0,
-      rotationSpeedY: 0,
-      rotationSpeedZ: 0,
-
       positionOffsetX: 0,
       positionOffsetY: 0,
       positionOffsetZ: 0,
+
+      timelineTime: 0,
+      isTimelinePlaying: false,
+      tracks: [],
+      selectedKeyframe: null,
+
+      videoExportStatus: "idle",
+      videoExportProgress: 0,
     })),
 }));

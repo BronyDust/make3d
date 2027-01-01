@@ -157,14 +157,66 @@ float PCSSPointShadow(sampler2D shadowMap, vec3 bd3D, float dp, float texelSizeY
 }
 `;
 
-// Patches three's shadowmap chunk: PCSS for planar lights (drei-style early
-// return in getShadow) and for point lights (PCSSPointShadow call replacing
-// the fixed 9-tap kernel in getPointShadow). Returns the patched chunk.
+// Patches three's shadowmap chunk. Three 0.188 rewrote the shadow pipeline:
+// planar shadows use sampler2DShadow and point shadows samplerCubeShadow —
+// depth comparison happens in hardware, so the classic PCSS blocker search
+// (unpackRGBAToDepth on raw depth texels) is impossible. The patch instead
+// scales the built-in vogel-disk kernels' radius (and the point light's tap
+// count) by the softness setting, and keeps the GLSL-injection path for
+// older three versions whose chunks still expose raw depth texels.
 export const patchShadowChunk = (
   chunk: string,
   size: number,
   samples: number,
 ) => {
+  // Hard guard: injecting twice breaks GLSL compilation ("function already
+  // has a body"), so patching an already-patched chunk is a no-op
+  if (chunk.includes(PATCH_MARKER) || chunk.includes(SOFTNESS_MARKER))
+    return chunk;
+
+  // ── three ≥ 0.188 pipeline (hardware depth-compare shadow samplers) ──
+  if (!chunk.includes("unpackRGBAToDepth")) {
+    // Softness 0–1 maps through shadowSoftnessToSize (2..60); a radius
+    // multiplier of size/10 gives 0.2× (crisp) to 6× (very soft)
+    const radiusScale = (size / 10).toFixed(2);
+    const tapCount = Math.max(5, samples | 0);
+    const out = [
+      // planar (PCF/PCF_SOFT branches): widen the vogel disk radius
+      [
+        "vec2 radius = shadowRadius * texelSize;",
+        `vec2 radius = shadowRadius * texelSize * float(${radiusScale});`,
+      ],
+      // point (samplerCubeShadow): widen the direction-space offsets
+      [
+        "float texelSize = shadowRadius / shadowMapSize.x;",
+        `float texelSize = shadowRadius / shadowMapSize.x * float(${radiusScale});`,
+      ],
+      // point: raise the tap count from the built-in 5
+      [
+        "for ( int i = 0; i < 5; i ++ ) {",
+        `for ( int i = 0; i < ${tapCount}; i ++ ) {`,
+      ],
+      [
+        "vogelDiskSample( i, 5, phi )",
+        `vogelDiskSample( i, ${tapCount}, phi )`,
+      ],
+      [
+        "shadow *= 0.2;",
+        `shadow *= ${tapCount > 0 ? (1 / tapCount).toFixed(4) : "0.2"};`,
+      ],
+    ] as const;
+    let scaled = chunk;
+    for (const [from, to] of out) {
+      scaled = scaled.split(from).join(to);
+    }
+    // Marker comment keeps the idempotency guard working for this path
+    return scaled.replace(
+      "#ifdef USE_SHADOWMAP",
+      "// PCSS_SOFTNESS_PATCH\n#ifdef USE_SHADOWMAP",
+    );
+  }
+
+  // ── legacy pipeline (raw depth texels, unpackRGBAToDepth available) ──
   const glsl = pcssShadowGLSL(size, samples);
   let out = chunk.replace(
     "#ifdef USE_SHADOWMAP",
@@ -208,8 +260,61 @@ export const resetShadowMaterials = (
 // the shader fails to compile with "function already has a body". So the
 // patch is applied once per size and reference-counted; it is restored only
 // when the last user unmounts.
-let originalChunk: string | null = null;
-let appliedSize = -1;
+//
+// The pristine chunk and applied-size are stored ON the THREE module, not in
+// module-level variables: dev HMR re-evaluates this module (resetting its
+// variables) while THREE keeps its state — without this, the next patch
+// would inject the GLSL into the already-patched chunk and shaders would
+// fail to compile until a full reload.
+const PRISTINE_KEY = "__pcssPristineShadowmapChunk";
+const PATCH_MARKER = "PCSSPointShadow";
+// Marker for the three ≥ 0.188 softness-scale path (no GLSL injection)
+const SOFTNESS_MARKER = "PCSS_SOFTNESS_PATCH";
+
+// Recover a pristine chunk from one that was patched before the pristine
+// copy was saved (e.g. a hot reload reset this module's state, or a
+// duplicated module instance patched a second time): strip every injected
+// GLSL block. Each block starts at the PENUMBRA_FILTER_SIZE define and ends
+// with the tail of the injected template.
+const stripInjectedBlocks = (chunk: string) => {
+  const header =
+    "float PCSSPointShadow(sampler2D shadowMap, vec3 bd3D, float dp, float texelSizeY) {";
+  const tail = "  return shadow / float(PCSS_SAMPLES);\n}\n";
+  let out = chunk;
+  for (;;) {
+    const start = out.indexOf("#define PENUMBRA_FILTER_SIZE float(");
+    if (start < 0) break;
+    const headerIdx = out.indexOf(header, start);
+    const tailIdx = headerIdx >= 0 ? out.indexOf(tail, headerIdx) : -1;
+    if (tailIdx < 0) break; // unexpected shape — leave the chunk alone
+    out = out.slice(0, start) + out.slice(tailIdx + tail.length);
+  }
+  return out;
+};
+
+const shadowChunkState = () => {
+  const store = THREE.ShaderChunk as unknown as Record<string, unknown>;
+  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
+  if (!store[PRISTINE_KEY]) {
+    store[PRISTINE_KEY] = chunk.includes(PATCH_MARKER)
+      ? stripInjectedBlocks(chunk)
+      : chunk;
+  }
+  return {
+    pristine: store[PRISTINE_KEY] as string,
+    get appliedSize() {
+      return (store.__pcssAppliedSize as number) ?? -1;
+    },
+    set appliedSize(v: number) {
+      store.__pcssAppliedSize = v;
+    },
+    isPatched: () => {
+      const c = THREE.ShaderChunk.shadowmap_pars_fragment;
+      return c.includes(PATCH_MARKER) || c.includes(SOFTNESS_MARKER);
+    },
+  };
+};
+
 let pcssRefCount = 0;
 
 export const acquirePcssShadow = (
@@ -228,10 +333,10 @@ export const acquirePcssShadow = (
     pcssRefCount--;
     if (pcssRefCount <= 0) {
       pcssRefCount = 0;
-      if (originalChunk) {
-        THREE.ShaderChunk.shadowmap_pars_fragment = originalChunk;
-        originalChunk = null;
-        appliedSize = -1;
+      const state = shadowChunkState();
+      if (state.isPatched()) {
+        THREE.ShaderChunk.shadowmap_pars_fragment = state.pristine;
+        state.appliedSize = -1;
         resetShadowMaterials(gl, scene, camera);
       }
     }
@@ -239,14 +344,13 @@ export const acquirePcssShadow = (
 };
 
 const ensurePatched = (size: number, samples: number) => {
-  if (size === appliedSize) return;
-  if (!originalChunk) {
-    originalChunk = THREE.ShaderChunk.shadowmap_pars_fragment;
-  }
+  const state = shadowChunkState();
+  // Idempotent: skip only when the live chunk is actually the patch we want
+  if (size === state.appliedSize && state.isPatched()) return;
   THREE.ShaderChunk.shadowmap_pars_fragment = patchShadowChunk(
-    originalChunk,
+    state.pristine,
     size,
     samples,
   );
-  appliedSize = size;
+  state.appliedSize = size;
 };

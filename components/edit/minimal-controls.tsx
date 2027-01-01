@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useEditorStore } from "@/lib/store";
+import { getAnimatableParam } from "@/lib/animatable-params";
 import { MATERIAL_PRESETS, ENVIRONMENT_PRESETS } from "@/lib/constants";
 import { ChevronDown } from "lucide-react";
 
@@ -124,6 +125,9 @@ function SliderRow({
   max = 100,
   step = 1,
   editable = false,
+  // When set, the slider gets a keyframe diamond (◆) and edits write
+  // keyframes at the playhead while a track exists (see lib/keyframes.ts)
+  paramId,
 }: {
   label: string;
   value: number;
@@ -133,11 +137,54 @@ function SliderRow({
   step?: number;
   // Double-click the value to type an exact number; blur or Enter applies it
   editable?: boolean;
+  paramId?: string;
 }) {
   const decimals = step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const track = useEditorStore((s) =>
+    paramId ? s.tracks.find((t) => t.paramId === paramId) : undefined,
+  );
+  const timelineTime = useEditorStore((s) => s.timelineTime);
+  const addKeyframe = useEditorStore((s) => s.addKeyframe);
+  const removeKeyframe = useEditorStore((s) => s.removeKeyframe);
+
+  // `value` (and the slider) may be in display units (degrees) while the
+  // store keeps radians — keyframes must always store STORE units
+  const toStore = (v: number) => {
+    const conv = paramId ? getAnimatableParam(paramId)?.toStore : undefined;
+    return conv ? conv(v) : v;
+  };
+
+  const applyValue = (v: number) => {
+    const clamped = Math.min(max, Math.max(min, v));
+    if (paramId && track) {
+      addKeyframe(paramId, timelineTime, toStore(clamped));
+    }
+    onChange(clamped);
+  };
+
+  const handleKeyframeToggle = () => {
+    if (!paramId) return;
+    if (!track) {
+      addKeyframe(paramId, timelineTime, toStore(value));
+      return;
+    }
+    const atPlayhead = track.keyframes.find(
+      (k) => Math.abs(k.time - timelineTime) <= 0.01,
+    );
+    if (atPlayhead) {
+      removeKeyframe(paramId, atPlayhead.id);
+    } else {
+      addKeyframe(paramId, timelineTime, value);
+    }
+  };
+
+  const hasKeyAtPlayhead =
+    !!track &&
+    track.keyframes.some((k) => Math.abs(k.time - timelineTime) <= 0.01);
 
   useEffect(() => {
     if (editing) inputRef.current?.select();
@@ -151,14 +198,31 @@ function SliderRow({
   const commit = () => {
     const parsed = parseFloat(draft.replace(",", "."));
     if (!Number.isNaN(parsed)) {
-      onChange(Math.min(max, Math.max(min, parsed)));
+      applyValue(parsed);
     }
     setEditing(false);
   };
 
   return (
     <div className="flex items-center justify-between py-2.5">
-      <span className="text-[12px] tracking-[0.06em] text-white/50">
+      <span className="flex items-center gap-1.5 text-[12px] tracking-[0.06em] text-white/50">
+        {paramId && (
+          <button
+            onClick={handleKeyframeToggle}
+            title={
+              hasKeyAtPlayhead
+                ? "Remove keyframe at playhead"
+                : "Add keyframe at playhead"
+            }
+            className={`h-[9px] w-[9px] rotate-45 border transition-all ${
+              hasKeyAtPlayhead
+                ? "bg-white shadow-[0_0_8px_rgba(255,255,255,0.7)]"
+                : track
+                  ? "border-white/70 bg-transparent hover:bg-white/30"
+                  : "border-white/35 bg-transparent hover:border-white/70"
+            }`}
+          />
+        )}
         {label}
       </span>
       <div className="flex items-center gap-3">
@@ -168,7 +232,7 @@ function SliderRow({
           max={max}
           step={step}
           value={value}
-          onChange={(e) => onChange(parseFloat(e.target.value))}
+          onChange={(e) => applyValue(parseFloat(e.target.value))}
           className="h-[3px] w-28 cursor-pointer appearance-none rounded-full bg-white/[0.12] [&::-moz-range-thumb]:h-[14px] [&::-moz-range-thumb]:w-[14px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-webkit-slider-thumb]:h-[14px] [&::-webkit-slider-thumb]:w-[14px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_0_8px_rgba(255,255,255,0.6),0_0_16px_rgba(255,255,255,0.2)] [&::-webkit-slider-thumb]:transition-all [&::-webkit-slider-thumb:hover]:shadow-[0_0_12px_rgba(255,255,255,0.9),0_0_24px_rgba(255,255,255,0.35)]"
         />
         {editing ? (
@@ -420,6 +484,7 @@ function MaterialSection({
             min={0}
             max={1}
             step={0.01}
+            paramId="roughness"
           />
           <SliderRow
             label="METALNESS"
@@ -428,6 +493,7 @@ function MaterialSection({
             min={0}
             max={1}
             step={0.01}
+            paramId="metalness"
           />
           <SliderRow
             label="CLEARCOAT"
@@ -436,6 +502,7 @@ function MaterialSection({
             min={0}
             max={1}
             step={0.01}
+            paramId="clearcoat"
           />
           <Divider />
           <ToggleRow
@@ -511,6 +578,7 @@ function LightSection({
             min={0}
             max={10}
             step={0.1}
+            paramId="lightIntensity"
           />
           <SliderRow
             label="DISTANCE"
@@ -615,6 +683,7 @@ function EnvironmentSection({
                 min={0}
                 max={3}
                 step={0.1}
+                paramId="envMapIntensity"
               />
             </div>
           </AnimatedSection>
@@ -818,6 +887,7 @@ function PostProcessingSection({
               min={0}
               max={3}
               step={0.05}
+              paramId="ppBloomStrength"
             />
           </AnimatedSection>
           <Divider />
@@ -850,6 +920,7 @@ function PostProcessingSection({
               min={0}
               max={1}
               step={0.01}
+              paramId="ppFilmIntensity"
             />
           </AnimatedSection>
         </div>
@@ -886,6 +957,7 @@ function AdjustmentsSection({
             min={0}
             max={3}
             step={0.05}
+            paramId="exposure"
           />
           <SliderRow
             label="CONTRAST"
@@ -894,6 +966,7 @@ function AdjustmentsSection({
             min={0}
             max={2}
             step={0.05}
+            paramId="contrast"
           />
           <SliderRow
             label="SATURATION"
@@ -902,6 +975,7 @@ function AdjustmentsSection({
             min={0}
             max={2}
             step={0.05}
+            paramId="saturation"
           />
         </div>
       </AnimatedSection>
@@ -962,6 +1036,7 @@ function CameraSection({
             min={10}
             max={500}
             step={1}
+            paramId="cameraDistance"
           />
           <Divider />
           <SliderRow
@@ -972,6 +1047,7 @@ function CameraSection({
             max={180}
             step={1}
             editable
+            paramId="cameraAzimuth"
           />
           <SliderRow
             label="POLAR"
@@ -981,6 +1057,7 @@ function CameraSection({
             max={180}
             step={1}
             editable
+            paramId="cameraPolar"
           />
           <Divider />
           <SliderRow
@@ -990,6 +1067,7 @@ function CameraSection({
             min={20}
             max={120}
             step={1}
+            paramId="cameraFov"
           />
           <div className="pt-2">
             <ActionButton label="RESET CAMERA" onClick={triggerCameraReset} />
@@ -1175,12 +1253,6 @@ function RotationSection({
   isOpen: boolean;
   onToggle: () => void;
 }) {
-  const rotationSpeedX = useEditorStore((s) => s.rotationSpeedX);
-  const setRotationSpeedX = useEditorStore((s) => s.setRotationSpeedX);
-  const rotationSpeedY = useEditorStore((s) => s.rotationSpeedY);
-  const setRotationSpeedY = useEditorStore((s) => s.setRotationSpeedY);
-  const rotationSpeedZ = useEditorStore((s) => s.rotationSpeedZ);
-  const setRotationSpeedZ = useEditorStore((s) => s.setRotationSpeedZ);
   const modelRotationX = useEditorStore((s) => s.modelRotationX);
   const modelRotationY = useEditorStore((s) => s.modelRotationY);
   const modelRotationZ = useEditorStore((s) => s.modelRotationZ);
@@ -1203,6 +1275,7 @@ function RotationSection({
             min={-180}
             max={180}
             step={1}
+            paramId="modelRotationX"
           />
           <SliderRow
             label="Y ANGLE"
@@ -1211,6 +1284,7 @@ function RotationSection({
             min={-180}
             max={180}
             step={1}
+            paramId="modelRotationY"
           />
           <SliderRow
             label="Z ANGLE"
@@ -1219,31 +1293,7 @@ function RotationSection({
             min={-180}
             max={180}
             step={1}
-          />
-          <Divider />
-          <SliderRow
-            label="X SPEED"
-            value={rotationSpeedX}
-            onChange={setRotationSpeedX}
-            min={-2}
-            max={2}
-            step={0.05}
-          />
-          <SliderRow
-            label="Y SPEED"
-            value={rotationSpeedY}
-            onChange={setRotationSpeedY}
-            min={-2}
-            max={2}
-            step={0.05}
-          />
-          <SliderRow
-            label="Z SPEED"
-            value={rotationSpeedZ}
-            onChange={setRotationSpeedZ}
-            min={-2}
-            max={2}
-            step={0.05}
+            paramId="modelRotationZ"
           />
         </div>
       </AnimatedSection>
@@ -1280,6 +1330,7 @@ function PositionSection({
             min={-100}
             max={100}
             step={1}
+            paramId="positionOffsetX"
           />
           <SliderRow
             label="Y OFFSET"
@@ -1288,6 +1339,7 @@ function PositionSection({
             min={-100}
             max={100}
             step={1}
+            paramId="positionOffsetY"
           />
           <SliderRow
             label="Z OFFSET"
@@ -1296,6 +1348,7 @@ function PositionSection({
             min={-100}
             max={100}
             step={1}
+            paramId="positionOffsetZ"
           />
           <div className="pt-2">
             <ActionButton label="RESET POSITION" onClick={resetPosition} />
@@ -1348,6 +1401,7 @@ function DisplaySection({
               min={0}
               max={3}
               step={0.1}
+              paramId="bloomIntensity"
             />
           </AnimatedSection>
         </div>
