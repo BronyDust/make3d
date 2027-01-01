@@ -18,10 +18,7 @@ class MemoryManager {
 
   track<
     T extends
-      | THREE.Object3D
-      | THREE.Material
-      | THREE.Texture
-      | THREE.BufferGeometry,
+      THREE.Object3D | THREE.Material | THREE.Texture | THREE.BufferGeometry,
   >(resource: T): T {
     this.resources.add(resource);
     return resource;
@@ -29,20 +26,14 @@ class MemoryManager {
 
   untrack(
     resource:
-      | THREE.Object3D
-      | THREE.Material
-      | THREE.Texture
-      | THREE.BufferGeometry,
+      THREE.Object3D | THREE.Material | THREE.Texture | THREE.BufferGeometry,
   ): void {
     this.resources.delete(resource);
   }
 
   disposeResource(
     resource:
-      | THREE.Object3D
-      | THREE.Material
-      | THREE.Texture
-      | THREE.BufferGeometry,
+      THREE.Object3D | THREE.Material | THREE.Texture | THREE.BufferGeometry,
   ): void {
     if (resource instanceof THREE.Object3D) {
       resource.traverse((child) => {

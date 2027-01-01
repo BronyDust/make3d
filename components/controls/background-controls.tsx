@@ -57,12 +57,10 @@ export function BackgroundControls() {
     setSolidColorPreset("custom");
 
     if (checked) {
-      if (
-        !(
-          (backgroundColor.length === 9 && backgroundColor.endsWith("00")) ||
-          backgroundColor === "transparent"
-        )
-      ) {
+      if (!(
+        (backgroundColor.length === 9 && backgroundColor.endsWith("00")) ||
+        backgroundColor === "transparent"
+      )) {
         setLastOpaqueColor(backgroundColor);
       }
       setBackgroundColor("#00000000");

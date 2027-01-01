@@ -56,7 +56,11 @@ interface CropCameraState {
 
 // The crop camera starts from the main editor's camera pose. Dragging pans it
 // across the view plane, the wheel dollies along the view direction
-function CropCamera({ state }: { state: React.MutableRefObject<CropCameraState> }) {
+function CropCamera({
+  state,
+}: {
+  state: React.MutableRefObject<CropCameraState>;
+}) {
   const { camera, gl } = useThree();
   const fov = useEditorStore((s) => s.cameraFov);
 
@@ -133,7 +137,11 @@ function CropCamera({ state }: { state: React.MutableRefObject<CropCameraState> 
       // Dolly along the view direction, clamped to the distance bounds
       const dir = new THREE.Vector3().subVectors(s.position, s.target);
       const dist = dir.length();
-      const clamped = THREE.MathUtils.clamp(dist * factor, MIN_DISTANCE, MAX_DISTANCE);
+      const clamped = THREE.MathUtils.clamp(
+        dist * factor,
+        MIN_DISTANCE,
+        MAX_DISTANCE,
+      );
       dir.multiplyScalar(clamped / dist);
       s.position.copy(s.target).add(dir);
     };
@@ -160,9 +168,7 @@ function CropCamera({ state }: { state: React.MutableRefObject<CropCameraState> 
 function ExportBridge({
   register,
 }: {
-  register: (
-    fn: (width: number, height: number) => string | null,
-  ) => void;
+  register: (fn: (width: number, height: number) => string | null) => void;
 }) {
   const { gl, scene, camera } = useThree();
 
@@ -228,7 +234,9 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
     lastX: 0,
     lastY: 0,
   });
-  const exportFnRef = useRef<((width: number, height: number) => string | null) | null>(null);
+  const exportFnRef = useRef<
+    ((width: number, height: number) => string | null) | null
+  >(null);
 
   // Adopt the main editor's camera pose when the modal opens: same spherical
   // mapping as the viewport's CameraController (target X/Y at depth 0)
@@ -287,11 +295,18 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
           width: `min(100%, ${Math.round(480 * ratioValue)}px)`,
           aspectRatio: `${ratio.w} / ${ratio.h}`,
         }
-      : { height: 420, maxWidth: "100%", aspectRatio: `${ratio.w} / ${ratio.h}` };
+      : {
+          height: 420,
+          maxWidth: "100%",
+          aspectRatio: `${ratio.w} / ${ratio.h}`,
+        };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
-      <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={onClose} />
+      <div
+        className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+        onClick={onClose}
+      />
 
       <div className="relative z-10 mx-4 flex max-h-[92vh] w-full max-w-3xl flex-col border border-neutral-800 bg-black font-mono text-[14px] tracking-wide uppercase sm:mx-6">
         {/* Header */}
@@ -310,7 +325,9 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
         <div className="overflow-y-auto p-4">
           {/* Aspect ratio presets */}
           <div className="mb-4 flex items-center gap-1.5">
-            <span className="mr-2 text-[11px] tracking-[0.12em] text-white/35">RATIO</span>
+            <span className="mr-2 text-[11px] tracking-[0.12em] text-white/35">
+              RATIO
+            </span>
             {RATIOS.map((r, i) => (
               <button
                 key={r.label}
@@ -334,7 +351,11 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
             <Canvas
               shadows="soft"
               camera={{ position: [0, 0, 150], fov: 50 }}
-              dpr={typeof window !== "undefined" ? window.devicePixelRatio || 1.5 : 1.5}
+              dpr={
+                typeof window !== "undefined"
+                  ? window.devicePixelRatio || 1.5
+                  : 1.5
+              }
               gl={{
                 antialias: true,
                 outputColorSpace: "srgb",
@@ -346,7 +367,12 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
                 precision: "highp",
                 stencil: false,
               }}
-              style={{ width: "100%", height: "100%", position: "absolute", inset: 0 }}>
+              style={{
+                width: "100%",
+                height: "100%",
+                position: "absolute",
+                inset: 0,
+              }}>
               <SuspenseFallback>
                 <CropBackground />
                 <CropExposure />
@@ -361,19 +387,32 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
 
                 {store.useEnvironment && (
                   <SimpleEnvironment
-                    environmentPreset={store.environmentPreset as EnvironmentPresetName}
+                    environmentPreset={
+                      store.environmentPreset as EnvironmentPresetName
+                    }
                     customHdriUrl={store.customHdriUrl}
                   />
                 )}
 
                 {store.sceneGridEnabled && (
-                  <gridHelper args={[400, 40, "#ffffff", "#444444"]} position={[0, -40, 0]} />
+                  <gridHelper
+                    args={[400, 40, "#ffffff", "#444444"]}
+                    position={[0, -40, 0]}
+                  />
                 )}
 
                 <group
                   ref={modelGroupRef}
-                  rotation={[store.modelRotationX, store.modelRotationY, store.modelRotationZ]}
-                  position={[store.positionOffsetX, store.positionOffsetY, store.positionOffsetZ]}>
+                  rotation={[
+                    store.modelRotationX,
+                    store.modelRotationY,
+                    store.modelRotationZ,
+                  ]}
+                  position={[
+                    store.positionOffsetX,
+                    store.positionOffsetY,
+                    store.positionOffsetZ,
+                  ]}>
                   <SVGModel
                     svgData={svgData}
                     depth={store.depth * 5}
@@ -381,12 +420,16 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
                     bevelThickness={store.bevelThickness}
                     bevelSize={store.bevelSize}
                     bevelSegments={store.bevelSegments}
-                    customColor={store.useCustomColor ? store.customColor : undefined}
+                    customColor={
+                      store.useCustomColor ? store.customColor : undefined
+                    }
                     roughness={store.roughness}
                     metalness={store.metalness}
                     clearcoat={store.clearcoat}
                     transmission={store.transmission}
-                    envMapIntensity={store.useEnvironment ? store.envMapIntensity : 0.2}
+                    envMapIntensity={
+                      store.useEnvironment ? store.envMapIntensity : 0.2
+                    }
                     receiveShadow={store.lightRenderShadows}
                     castShadow
                     isHollowSvg={store.isHollowSvg}
@@ -410,12 +453,18 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
             {/* Crop frame overlay */}
             <div className="pointer-events-none absolute inset-0">
               <div className="absolute inset-0 border border-white/40" />
-              {["top-0 left-0 border-t-2 border-l-2", "top-0 right-0 border-t-2 border-r-2", "bottom-0 left-0 border-b-2 border-l-2", "bottom-0 right-0 border-b-2 border-r-2"].map(
-                (pos) => (
-                  <div key={pos} className={`absolute h-4 w-4 border-white ${pos}`} />
-                ),
-              )}
-              <span className="absolute bottom-2 right-2 bg-black/60 px-1.5 py-0.5 text-[10px] tracking-[0.12em] text-white/70">
+              {[
+                "top-0 left-0 border-t-2 border-l-2",
+                "top-0 right-0 border-t-2 border-r-2",
+                "bottom-0 left-0 border-b-2 border-l-2",
+                "bottom-0 right-0 border-b-2 border-r-2",
+              ].map((pos) => (
+                <div
+                  key={pos}
+                  className={`absolute h-4 w-4 border-white ${pos}`}
+                />
+              ))}
+              <span className="absolute right-2 bottom-2 bg-black/60 px-1.5 py-0.5 text-[10px] tracking-[0.12em] text-white/70">
                 {ratio.label}
               </span>
             </div>
@@ -426,7 +475,9 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
         <div className="border-t border-neutral-800 p-4">
           <div className="mb-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-2">
-              <span className="text-[12px] tracking-[0.06em] text-white/50">WIDTH</span>
+              <span className="text-[12px] tracking-[0.06em] text-white/50">
+                WIDTH
+              </span>
               <input
                 type="number"
                 min={16}
@@ -435,9 +486,11 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
                 onChange={(e) => setWidth(parseInt(e.target.value, 10))}
                 className="w-24 border border-neutral-700 bg-transparent px-2 py-1 text-[12px] text-white tabular-nums outline-none focus:border-neutral-400"
               />
-              <span className="text-[12px] tracking-[0.06em] text-white/50">PX</span>
+              <span className="text-[12px] tracking-[0.06em] text-white/50">
+                PX
+              </span>
             </div>
-            <span className="text-[12px] tabular-nums text-white/40">
+            <span className="text-[12px] text-white/40 tabular-nums">
               HEIGHT {exportHeight} PX
             </span>
           </div>

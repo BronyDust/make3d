@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, Suspense, useState } from "react";
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import { SimpleEnvironment } from "@/components/previews/environment-presets";
 import type { EnvironmentPresetName } from "@/lib/types";
@@ -94,7 +95,7 @@ function CameraController({
   orbitRef,
   isMobile,
 }: {
-  orbitRef: React.RefObject<any>;
+  orbitRef: React.RefObject<OrbitControlsImpl | null>;
   isMobile: boolean;
 }) {
   const { camera } = useThree();
@@ -164,9 +165,7 @@ function CameraController({
       const store = useEditorStore.getState();
       store.setCameraAzimuth(controls.getAzimuthalAngle());
       store.setCameraPolar(controls.getPolarAngle());
-      store.setCameraDistance(
-        camera.position.distanceTo(controls.target),
-      );
+      store.setCameraDistance(camera.position.distanceTo(controls.target));
     };
     controls.addEventListener("change", sync);
     return () => controls.removeEventListener("change", sync);
@@ -219,14 +218,23 @@ export function ShadowSoftnessController() {
   const camera = useThree((s) => s.camera);
 
   useEffect(() => {
-    const t = setTimeout(() => setApplied(softness), SHADOW_SOFTNESS_DEBOUNCE_MS);
+    const t = setTimeout(
+      () => setApplied(softness),
+      SHADOW_SOFTNESS_DEBOUNCE_MS,
+    );
     return () => clearTimeout(t);
   }, [softness]);
 
   useEffect(() => {
     // ref-counted singleton: the main viewport and the crop modal share one
     // global chunk patch (double-patching breaks the shader compile)
-    return acquirePcssShadow(gl, scene, camera, shadowSoftnessToSize(applied), PCSS_SHADOW_SAMPLES);
+    return acquirePcssShadow(
+      gl,
+      scene,
+      camera,
+      shadowSoftnessToSize(applied),
+      PCSS_SHADOW_SAMPLES,
+    );
   }, [applied, gl, scene, camera]);
 
   return null;
@@ -323,13 +331,9 @@ const _matrix = new THREE.Matrix4();
 const _vertex = new THREE.Vector3();
 const meshBoundsInPlateFrame = (mesh: THREE.Mesh, plate: THREE.Object3D) => {
   const geometry = mesh.geometry;
-  _matrix
-    .copy(plate.matrixWorld)
-    .invert()
-    .multiply(mesh.matrixWorld);
+  _matrix.copy(plate.matrixWorld).invert().multiply(mesh.matrixWorld);
   const cached = geometry.userData.plateBounds as
-    | { matrix: THREE.Matrix4; bounds: THREE.Box3 }
-    | undefined;
+    { matrix: THREE.Matrix4; bounds: THREE.Box3 } | undefined;
   if (cached && cached.matrix.equals(_matrix)) return cached.bounds;
 
   const bounds = new THREE.Box3();
@@ -346,7 +350,11 @@ const meshBoundsInPlateFrame = (mesh: THREE.Mesh, plate: THREE.Object3D) => {
 // group so it turns with it, and is yawed like the extruded shape so it is
 // parallel to that shape's back face. The camera passes straight through it
 // (no collision), so it is rendered double-sided
-export function Plate({ groupRef }: { groupRef: React.RefObject<THREE.Group | null> }) {
+export function Plate({
+  groupRef,
+}: {
+  groupRef: React.RefObject<THREE.Group | null>;
+}) {
   const pivotRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Mesh>(null);
   const box = useMemo(() => new THREE.Box3(), []);
@@ -392,9 +400,15 @@ export function Plate({ groupRef }: { groupRef: React.RefObject<THREE.Group | nu
           // diffuse term, so the light and the cast shadow would be invisible
           metalness={useCustomColor ? 0 : metalness}
           clearcoat={clearcoat}
-          clearcoatRoughness={Math.max(0.01, clearcoat > 0 ? roughness * 0.3 : 0.01)}
+          clearcoatRoughness={Math.max(
+            0.01,
+            clearcoat > 0 ? roughness * 0.3 : 0.01,
+          )}
           reflectivity={useCustomColor ? 0.5 : metalness > 0.5 ? 1.0 : 0.5}
-          envMapIntensity={Math.max(0.1, useEnvironment ? envMapIntensity : 0.2)}
+          envMapIntensity={Math.max(
+            0.1,
+            useEnvironment ? envMapIntensity : 0.2,
+          )}
           side={THREE.DoubleSide}
         />
       </mesh>
@@ -484,9 +498,7 @@ export function EditorEffects({
     passes.push(
       <BrightnessContrast key="bc" brightness={0} contrast={contrast - 1} />,
     );
-    passes.push(
-      <HueSaturation key="hs" saturation={saturation - 1} hue={0} />,
-    );
+    passes.push(<HueSaturation key="hs" saturation={saturation - 1} hue={0} />);
 
     return (
       <EffectComposer multisampling={msaaSamples}>
@@ -615,7 +627,7 @@ export const ModelPreview = React.memo<ModelPreviewProps>(
       ),
     );
 
-    const orbitRef = useRef<any>(null);
+    const orbitRef = useRef<OrbitControlsImpl | null>(null);
 
     useEffect(() => {
       // Track the camera with memory manager

@@ -504,7 +504,8 @@ export const useEditorStore = create<EditorState>((set) => ({
   setSaturation: (v) => set({ saturation: v }),
 
   setCameraFov: (v) => set({ cameraFov: v }),
-  triggerCameraReset: () => set((s) => ({ cameraResetKey: s.cameraResetKey + 1 })),
+  triggerCameraReset: () =>
+    set((s) => ({ cameraResetKey: s.cameraResetKey + 1 })),
   setCameraTargetX: (v) => set({ cameraTargetX: v }),
   setCameraTargetY: (v) => set({ cameraTargetY: v }),
   setCameraDistance: (v) => set({ cameraDistance: v }),
@@ -530,7 +531,8 @@ export const useEditorStore = create<EditorState>((set) => ({
   setPositionOffsetX: (v) => set({ positionOffsetX: v }),
   setPositionOffsetY: (v) => set({ positionOffsetY: v }),
   setPositionOffsetZ: (v) => set({ positionOffsetZ: v }),
-  resetPosition: () => set({ positionOffsetX: 0, positionOffsetY: 0, positionOffsetZ: 0 }),
+  resetPosition: () =>
+    set({ positionOffsetX: 0, positionOffsetY: 0, positionOffsetZ: 0 }),
 
   // Complex Actions
   toggleVibeMode: (newState) =>
@@ -606,8 +608,8 @@ export const useEditorStore = create<EditorState>((set) => ({
       lightOffsetX: 0,
       lightOffsetY: 0,
       lightRenderShadows: true,
-  lightDiffusion: 0,
-  lightShadowSoftness: 0.5,
+      lightDiffusion: 0,
+      lightShadowSoftness: 0.5,
       effectType: "none",
       asciiSize: 15,
       asciiBrightness: 2,

@@ -6,7 +6,11 @@ import { TEXTURE_PRESETS } from "./constants";
 import { loadTexture } from "./texture-cache";
 import type { TextureExportState } from "./types";
 import { VideoRecorder, downloadRecording } from "./video-recorder";
-import { drawOverlayOnto, createLiveComposite, hasActiveOverlay } from "./export-compositor";
+import {
+  drawOverlayOnto,
+  createLiveComposite,
+  hasActiveOverlay,
+} from "./export-compositor";
 
 export async function prepareMaterialWithTextures(
   material: THREE.MeshPhysicalMaterial,

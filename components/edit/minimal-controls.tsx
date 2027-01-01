@@ -10,37 +10,88 @@ interface MinimalControlsProps {
   onSectionChange: (section: string | null) => void;
 }
 
-export function MinimalControls({ activeSection, onSectionChange }: MinimalControlsProps) {
+export function MinimalControls({
+  activeSection,
+  onSectionChange,
+}: MinimalControlsProps) {
   const toggleSection = (section: string) => {
     onSectionChange(activeSection === section ? null : section);
   };
 
   return (
-    <div className="text-[12px] uppercase tracking-wide">
-      <GeometrySection isOpen={activeSection === "geometry"} onToggle={() => toggleSection("geometry")} />
-      <MaterialSection isOpen={activeSection === "material"} onToggle={() => toggleSection("material")} />
-      <LightSection isOpen={activeSection === "light"} onToggle={() => toggleSection("light")} />
-      <EnvironmentSection isOpen={activeSection === "environment"} onToggle={() => toggleSection("environment")} />
-      <EffectsSection isOpen={activeSection === "effects"} onToggle={() => toggleSection("effects")} />
-      <PostProcessingSection isOpen={activeSection === "postprocessing"} onToggle={() => toggleSection("postprocessing")} />
-      <AdjustmentsSection isOpen={activeSection === "adjustments"} onToggle={() => toggleSection("adjustments")} />
-      <CameraSection isOpen={activeSection === "camera"} onToggle={() => toggleSection("camera")} />
-      <SceneSection isOpen={activeSection === "scene"} onToggle={() => toggleSection("scene")} />
-      <PlateSection isOpen={activeSection === "plate"} onToggle={() => toggleSection("plate")} />
-      <RotationSection isOpen={activeSection === "rotation"} onToggle={() => toggleSection("rotation")} />
-      <PositionSection isOpen={activeSection === "position"} onToggle={() => toggleSection("position")} />
-      <DisplaySection isOpen={activeSection === "display"} onToggle={() => toggleSection("display")} />
+    <div className="text-[12px] tracking-wide uppercase">
+      <GeometrySection
+        isOpen={activeSection === "geometry"}
+        onToggle={() => toggleSection("geometry")}
+      />
+      <MaterialSection
+        isOpen={activeSection === "material"}
+        onToggle={() => toggleSection("material")}
+      />
+      <LightSection
+        isOpen={activeSection === "light"}
+        onToggle={() => toggleSection("light")}
+      />
+      <EnvironmentSection
+        isOpen={activeSection === "environment"}
+        onToggle={() => toggleSection("environment")}
+      />
+      <EffectsSection
+        isOpen={activeSection === "effects"}
+        onToggle={() => toggleSection("effects")}
+      />
+      <PostProcessingSection
+        isOpen={activeSection === "postprocessing"}
+        onToggle={() => toggleSection("postprocessing")}
+      />
+      <AdjustmentsSection
+        isOpen={activeSection === "adjustments"}
+        onToggle={() => toggleSection("adjustments")}
+      />
+      <CameraSection
+        isOpen={activeSection === "camera"}
+        onToggle={() => toggleSection("camera")}
+      />
+      <SceneSection
+        isOpen={activeSection === "scene"}
+        onToggle={() => toggleSection("scene")}
+      />
+      <PlateSection
+        isOpen={activeSection === "plate"}
+        onToggle={() => toggleSection("plate")}
+      />
+      <RotationSection
+        isOpen={activeSection === "rotation"}
+        onToggle={() => toggleSection("rotation")}
+      />
+      <PositionSection
+        isOpen={activeSection === "position"}
+        onToggle={() => toggleSection("position")}
+      />
+      <DisplaySection
+        isOpen={activeSection === "display"}
+        onToggle={() => toggleSection("display")}
+      />
     </div>
   );
 }
 
-function SectionHeader({ title, isOpen, onToggle }: { title: string; isOpen: boolean; onToggle: () => void }) {
+function SectionHeader({
+  title,
+  isOpen,
+  onToggle,
+}: {
+  title: string;
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   return (
     <button
       onClick={onToggle}
       className="flex w-full items-center justify-between px-4 py-3 text-left transition-all duration-200 hover:bg-white/[0.03]"
       style={{ borderBottom: "1px solid rgba(255,255,255,0.07)" }}>
-      <span className={`text-[13px] font-medium tracking-[0.1em] transition-colors duration-200 ${isOpen ? "text-white" : "text-white/55"}`}>
+      <span
+        className={`text-[13px] font-medium tracking-[0.1em] transition-colors duration-200 ${isOpen ? "text-white" : "text-white/55"}`}>
         {title}
       </span>
       <ChevronDown
@@ -50,19 +101,36 @@ function SectionHeader({ title, isOpen, onToggle }: { title: string; isOpen: boo
   );
 }
 
-function AnimatedSection({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) {
+function AnimatedSection({
+  isOpen,
+  children,
+}: {
+  isOpen: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div className={`grid transition-all duration-300 ease-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+    <div
+      className={`grid transition-all duration-300 ease-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
       <div className="overflow-hidden">{children}</div>
     </div>
   );
 }
 
 function SliderRow({
-  label, value, onChange, min = 0, max = 100, step = 1, editable = false,
+  label,
+  value,
+  onChange,
+  min = 0,
+  max = 100,
+  step = 1,
+  editable = false,
 }: {
-  label: string; value: number; onChange: (v: number) => void;
-  min?: number; max?: number; step?: number;
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
   // Double-click the value to type an exact number; blur or Enter applies it
   editable?: boolean;
 }) {
@@ -90,26 +158,18 @@ function SliderRow({
 
   return (
     <div className="flex items-center justify-between py-2.5">
-      <span className="text-[12px] tracking-[0.06em] text-white/50">{label}</span>
+      <span className="text-[12px] tracking-[0.06em] text-white/50">
+        {label}
+      </span>
       <div className="flex items-center gap-3">
         <input
           type="range"
-          min={min} max={max} step={step} value={value}
+          min={min}
+          max={max}
+          step={step}
+          value={value}
           onChange={(e) => onChange(parseFloat(e.target.value))}
-          className="h-[3px] w-28 cursor-pointer appearance-none rounded-full bg-white/[0.12]
-            [&::-webkit-slider-thumb]:h-[14px]
-            [&::-webkit-slider-thumb]:w-[14px]
-            [&::-webkit-slider-thumb]:appearance-none
-            [&::-webkit-slider-thumb]:rounded-full
-            [&::-webkit-slider-thumb]:bg-white
-            [&::-webkit-slider-thumb]:shadow-[0_0_8px_rgba(255,255,255,0.6),0_0_16px_rgba(255,255,255,0.2)]
-            [&::-webkit-slider-thumb]:transition-all
-            [&::-webkit-slider-thumb:hover]:shadow-[0_0_12px_rgba(255,255,255,0.9),0_0_24px_rgba(255,255,255,0.35)]
-            [&::-moz-range-thumb]:h-[14px]
-            [&::-moz-range-thumb]:w-[14px]
-            [&::-moz-range-thumb]:rounded-full
-            [&::-moz-range-thumb]:border-0
-            [&::-moz-range-thumb]:bg-white"
+          className="h-[3px] w-28 cursor-pointer appearance-none rounded-full bg-white/[0.12] [&::-moz-range-thumb]:h-[14px] [&::-moz-range-thumb]:w-[14px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-webkit-slider-thumb]:h-[14px] [&::-webkit-slider-thumb]:w-[14px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_0_8px_rgba(255,255,255,0.6),0_0_16px_rgba(255,255,255,0.2)] [&::-webkit-slider-thumb]:transition-all [&::-webkit-slider-thumb:hover]:shadow-[0_0_12px_rgba(255,255,255,0.9),0_0_24px_rgba(255,255,255,0.35)]"
         />
         {editing ? (
           <input
@@ -122,16 +182,14 @@ function SliderRow({
               if (e.key === "Escape") setEditing(false);
             }}
             inputMode="decimal"
-            className="w-10 rounded-sm border border-white/[0.25] bg-white/[0.06] px-1 text-right
-              text-[12px] tabular-nums text-white outline-none"
+            className="w-10 rounded-sm border border-white/[0.25] bg-white/[0.06] px-1 text-right text-[12px] text-white tabular-nums outline-none"
           />
         ) : (
           <span
             onDoubleClick={editable ? startEditing : undefined}
-            className={`w-10 text-right text-[12px] tabular-nums text-white/65 ${
+            className={`w-10 text-right text-[12px] text-white/65 tabular-nums ${
               editable ? "cursor-text" : ""
-            }`}
-          >
+            }`}>
             {value.toFixed(decimals)}
           </span>
         )}
@@ -140,10 +198,20 @@ function SliderRow({
   );
 }
 
-function ToggleRow({ label, value, onChange }: { label: string; value: boolean; onChange: (v: boolean) => void }) {
+function ToggleRow({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+}) {
   return (
     <div className="flex items-center justify-between py-2.5">
-      <span className="text-[12px] tracking-[0.06em] text-white/50">{label}</span>
+      <span className="text-[12px] tracking-[0.06em] text-white/50">
+        {label}
+      </span>
       <button
         onClick={() => onChange(!value)}
         className={`relative h-5 w-9 rounded-full transition-all duration-300 ${
@@ -162,15 +230,21 @@ function ToggleRow({ label, value, onChange }: { label: string; value: boolean; 
 }
 
 function SelectRow({
-  label, value, options, onChange,
+  label,
+  value,
+  options,
+  onChange,
 }: {
-  label: string; value: string;
+  label: string;
+  value: string;
   options: { value: string; label: string }[];
   onChange: (v: string) => void;
 }) {
   return (
     <div className="py-2.5">
-      <span className="mb-2 block text-[11px] tracking-[0.08em] text-white/40">{label}</span>
+      <span className="mb-2 block text-[11px] tracking-[0.08em] text-white/40">
+        {label}
+      </span>
       <div className="flex flex-wrap gap-1.5">
         {options.map((opt) => (
           <button
@@ -189,7 +263,13 @@ function SelectRow({
   );
 }
 
-function ActionButton({ label, onClick }: { label: string; onClick: () => void }) {
+function ActionButton({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
   return (
     <button
       onClick={onClick}
@@ -200,10 +280,24 @@ function ActionButton({ label, onClick }: { label: string; onClick: () => void }
 }
 
 function Divider() {
-  return <div style={{ height: "1px", background: "rgba(255,255,255,0.05)", margin: "2px 0" }} />;
+  return (
+    <div
+      style={{
+        height: "1px",
+        background: "rgba(255,255,255,0.05)",
+        margin: "2px 0",
+      }}
+    />
+  );
 }
 
-function GeometrySection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function GeometrySection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const depth = useEditorStore((s) => s.depth);
   const setDepth = useEditorStore((s) => s.setDepth);
   const bevelEnabled = useEditorStore((s) => s.bevelEnabled);
@@ -219,15 +313,49 @@ function GeometrySection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =
     <div>
       <SectionHeader title="GEOMETRY" isOpen={isOpen} onToggle={onToggle} />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-          <SliderRow label="DEPTH" value={depth} onChange={setDepth} min={0.1} max={10} step={0.1} />
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+          <SliderRow
+            label="DEPTH"
+            value={depth}
+            onChange={setDepth}
+            min={0.1}
+            max={10}
+            step={0.1}
+          />
           <Divider />
-          <ToggleRow label="BEVEL" value={bevelEnabled} onChange={setBevelEnabled} />
+          <ToggleRow
+            label="BEVEL"
+            value={bevelEnabled}
+            onChange={setBevelEnabled}
+          />
           <AnimatedSection isOpen={bevelEnabled}>
             <div className="pt-1">
-              <SliderRow label="THICKNESS" value={bevelThickness} onChange={setBevelThickness} min={0} max={5} step={0.1} />
-              <SliderRow label="SIZE" value={bevelSize} onChange={setBevelSize} min={0} max={3} step={0.1} />
-              <SliderRow label="SMOOTHNESS" value={bevelSegments} onChange={setBevelSegments} min={1} max={64} step={1} />
+              <SliderRow
+                label="THICKNESS"
+                value={bevelThickness}
+                onChange={setBevelThickness}
+                min={0}
+                max={5}
+                step={0.1}
+              />
+              <SliderRow
+                label="SIZE"
+                value={bevelSize}
+                onChange={setBevelSize}
+                min={0}
+                max={3}
+                step={0.1}
+              />
+              <SliderRow
+                label="SMOOTHNESS"
+                value={bevelSegments}
+                onChange={setBevelSegments}
+                min={1}
+                max={64}
+                step={1}
+              />
             </div>
           </AnimatedSection>
         </div>
@@ -236,7 +364,13 @@ function GeometrySection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =
   );
 }
 
-function MaterialSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function MaterialSection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const materialPreset = useEditorStore((s) => s.materialPreset);
   const setMaterialPreset = useEditorStore((s) => s.setMaterialPreset);
   const roughness = useEditorStore((s) => s.roughness);
@@ -250,7 +384,10 @@ function MaterialSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =
   const customColor = useEditorStore((s) => s.customColor);
   const setCustomColor = useEditorStore((s) => s.setCustomColor);
 
-  const presetOptions = MATERIAL_PRESETS.map((p) => ({ value: p.name, label: p.label.toUpperCase() }));
+  const presetOptions = MATERIAL_PRESETS.map((p) => ({
+    value: p.name,
+    label: p.label.toUpperCase(),
+  }));
 
   const handlePresetChange = (name: string) => {
     setMaterialPreset(name);
@@ -266,17 +403,51 @@ function MaterialSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =
     <div>
       <SectionHeader title="MATERIAL" isOpen={isOpen} onToggle={onToggle} />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-          <SelectRow label="PRESET" value={materialPreset} options={presetOptions} onChange={handlePresetChange} />
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+          <SelectRow
+            label="PRESET"
+            value={materialPreset}
+            options={presetOptions}
+            onChange={handlePresetChange}
+          />
           <Divider />
-          <SliderRow label="ROUGHNESS" value={roughness} onChange={setRoughness} min={0} max={1} step={0.01} />
-          <SliderRow label="METALNESS" value={metalness} onChange={setMetalness} min={0} max={1} step={0.01} />
-          <SliderRow label="CLEARCOAT" value={clearcoat} onChange={setClearcoat} min={0} max={1} step={0.01} />
+          <SliderRow
+            label="ROUGHNESS"
+            value={roughness}
+            onChange={setRoughness}
+            min={0}
+            max={1}
+            step={0.01}
+          />
+          <SliderRow
+            label="METALNESS"
+            value={metalness}
+            onChange={setMetalness}
+            min={0}
+            max={1}
+            step={0.01}
+          />
+          <SliderRow
+            label="CLEARCOAT"
+            value={clearcoat}
+            onChange={setClearcoat}
+            min={0}
+            max={1}
+            step={0.01}
+          />
           <Divider />
-          <ToggleRow label="CUSTOM COLOR" value={useCustomColor} onChange={setUseCustomColor} />
+          <ToggleRow
+            label="CUSTOM COLOR"
+            value={useCustomColor}
+            onChange={setUseCustomColor}
+          />
           <AnimatedSection isOpen={useCustomColor}>
             <div className="flex items-center justify-between py-2.5">
-              <span className="text-[12px] tracking-[0.06em] text-white/50">COLOR</span>
+              <span className="text-[12px] tracking-[0.06em] text-white/50">
+                COLOR
+              </span>
               <input
                 type="color"
                 value={customColor}
@@ -291,7 +462,13 @@ function MaterialSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =
   );
 }
 
-function LightSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function LightSection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const color = useEditorStore((s) => s.lightColor);
   const setColor = useEditorStore((s) => s.setLightColor);
   const intensity = useEditorStore((s) => s.lightIntensity);
@@ -313,9 +490,13 @@ function LightSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => v
     <div>
       <SectionHeader title="LIGHT" isOpen={isOpen} onToggle={onToggle} />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
           <div className="flex items-center justify-between py-2.5">
-            <span className="text-[12px] tracking-[0.06em] text-white/50">COLOR</span>
+            <span className="text-[12px] tracking-[0.06em] text-white/50">
+              COLOR
+            </span>
             <input
               type="color"
               value={color}
@@ -323,25 +504,77 @@ function LightSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => v
               className="h-7 w-14 cursor-pointer rounded-sm border border-white/[0.12] bg-transparent"
             />
           </div>
-          <SliderRow label="INTENSITY" value={intensity} onChange={setIntensity} min={0} max={10} step={0.1} />
-          <SliderRow label="DISTANCE" value={distance} onChange={setDistance} min={10} max={200} step={1} />
+          <SliderRow
+            label="INTENSITY"
+            value={intensity}
+            onChange={setIntensity}
+            min={0}
+            max={10}
+            step={0.1}
+          />
+          <SliderRow
+            label="DISTANCE"
+            value={distance}
+            onChange={setDistance}
+            min={10}
+            max={200}
+            step={1}
+          />
           <Divider />
-          <SliderRow label="X OFFSET" value={offsetX} onChange={setOffsetX} min={-180} max={180} step={1} />
-          <SliderRow label="Y OFFSET" value={offsetY} onChange={setOffsetY} min={-90} max={90} step={1} />
+          <SliderRow
+            label="X OFFSET"
+            value={offsetX}
+            onChange={setOffsetX}
+            min={-180}
+            max={180}
+            step={1}
+          />
+          <SliderRow
+            label="Y OFFSET"
+            value={offsetY}
+            onChange={setOffsetY}
+            min={-90}
+            max={90}
+            step={1}
+          />
           <Divider />
-          <SliderRow label="DIFFUSION" value={diffusion} onChange={setDiffusion} min={0} max={1} step={0.01} />
+          <SliderRow
+            label="DIFFUSION"
+            value={diffusion}
+            onChange={setDiffusion}
+            min={0}
+            max={1}
+            step={0.01}
+          />
           {/* Re-patches the shadow shader (full re-render) — debounced in
               ShadowSoftnessController, not here, so dragging stays smooth */}
-          <SliderRow label="SHADOW SOFTNESS" value={shadowSoftness} onChange={setShadowSoftness} min={0} max={1} step={0.01} />
+          <SliderRow
+            label="SHADOW SOFTNESS"
+            value={shadowSoftness}
+            onChange={setShadowSoftness}
+            min={0}
+            max={1}
+            step={0.01}
+          />
           <Divider />
-          <ToggleRow label="RENDER SHADOWS" value={renderShadows} onChange={setRenderShadows} />
+          <ToggleRow
+            label="RENDER SHADOWS"
+            value={renderShadows}
+            onChange={setRenderShadows}
+          />
         </div>
       </AnimatedSection>
     </div>
   );
 }
 
-function EnvironmentSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function EnvironmentSection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const useEnvironment = useEditorStore((s) => s.useEnvironment);
   const setUseEnvironment = useEditorStore((s) => s.setUseEnvironment);
   const environmentPreset = useEditorStore((s) => s.environmentPreset);
@@ -349,19 +582,40 @@ function EnvironmentSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: (
   const envMapIntensity = useEditorStore((s) => s.envMapIntensity);
   const setEnvMapIntensity = useEditorStore((s) => s.setEnvMapIntensity);
 
-  const envOptions = ENVIRONMENT_PRESETS.map((e) => ({ value: e.name, label: e.label.toUpperCase() }));
+  const envOptions = ENVIRONMENT_PRESETS.map((e) => ({
+    value: e.name,
+    label: e.label.toUpperCase(),
+  }));
 
   return (
     <div>
       <SectionHeader title="ENVIRONMENT" isOpen={isOpen} onToggle={onToggle} />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-          <ToggleRow label="ENABLED" value={useEnvironment} onChange={setUseEnvironment} />
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+          <ToggleRow
+            label="ENABLED"
+            value={useEnvironment}
+            onChange={setUseEnvironment}
+          />
           <AnimatedSection isOpen={useEnvironment}>
             <div className="pt-1">
-              <SelectRow label="PRESET" value={environmentPreset} options={envOptions} onChange={setEnvironmentPreset} />
+              <SelectRow
+                label="PRESET"
+                value={environmentPreset}
+                options={envOptions}
+                onChange={setEnvironmentPreset}
+              />
               <Divider />
-              <SliderRow label="INTENSITY" value={envMapIntensity} onChange={setEnvMapIntensity} min={0} max={3} step={0.1} />
+              <SliderRow
+                label="INTENSITY"
+                value={envMapIntensity}
+                onChange={setEnvMapIntensity}
+                min={0}
+                max={3}
+                step={0.1}
+              />
             </div>
           </AnimatedSection>
         </div>
@@ -370,7 +624,13 @@ function EnvironmentSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: (
   );
 }
 
-function EffectsSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function EffectsSection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const effectType = useEditorStore((s) => s.effectType);
   const setEffectType = useEditorStore((s) => s.setEffectType);
   const asciiSize = useEditorStore((s) => s.asciiSize);
@@ -388,9 +648,16 @@ function EffectsSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =>
     { value: "none", label: "NONE" },
     { value: "ascii", label: "ASCII" },
   ];
-  const shapeOpts = ["Mixed", "Blocks", "Circles", "Lines", "Diagonal", "Cross", "Diamond", "Hash"].map(
-    (s) => ({ value: s, label: s.toUpperCase() }),
-  );
+  const shapeOpts = [
+    "Mixed",
+    "Blocks",
+    "Circles",
+    "Lines",
+    "Diagonal",
+    "Cross",
+    "Diamond",
+    "Hash",
+  ].map((s) => ({ value: s, label: s.toUpperCase() }));
 
   const resetAscii = () => {
     setAsciiSize(15);
@@ -401,7 +668,16 @@ function EffectsSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =>
   };
 
   const randomizeAscii = () => {
-    const shapes = ["Mixed", "Blocks", "Circles", "Lines", "Diagonal", "Cross", "Diamond", "Hash"];
+    const shapes = [
+      "Mixed",
+      "Blocks",
+      "Circles",
+      "Lines",
+      "Diagonal",
+      "Cross",
+      "Diamond",
+      "Hash",
+    ];
     setAsciiShape(shapes[Math.floor(Math.random() * shapes.length)]);
     setAsciiSize(5 + Math.floor(Math.random() * 25));
     setAsciiBrightness(1 + Math.random() * 4);
@@ -413,18 +689,53 @@ function EffectsSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =>
     <div>
       <SectionHeader title="EFFECTS" isOpen={isOpen} onToggle={onToggle} />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-          <SelectRow label="EFFECT" value={effectType} options={typeOpts} onChange={(v) => setEffectType(v as "none" | "ascii")} />
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+          <SelectRow
+            label="EFFECT"
+            value={effectType}
+            options={typeOpts}
+            onChange={(v) => setEffectType(v as "none" | "ascii")}
+          />
           <AnimatedSection isOpen={effectType === "ascii"}>
             <div className="pt-1">
-              <SliderRow label="SIZE" value={asciiSize} onChange={setAsciiSize} min={5} max={30} step={1} />
-              <SliderRow label="BRIGHTNESS" value={asciiBrightness} onChange={setAsciiBrightness} min={1} max={5} step={0.1} />
-              <SliderRow label="SPACING" value={asciiSpacing} onChange={setAsciiSpacing} min={0} max={10} step={1} />
+              <SliderRow
+                label="SIZE"
+                value={asciiSize}
+                onChange={setAsciiSize}
+                min={5}
+                max={30}
+                step={1}
+              />
+              <SliderRow
+                label="BRIGHTNESS"
+                value={asciiBrightness}
+                onChange={setAsciiBrightness}
+                min={1}
+                max={5}
+                step={0.1}
+              />
+              <SliderRow
+                label="SPACING"
+                value={asciiSpacing}
+                onChange={setAsciiSpacing}
+                min={0}
+                max={10}
+                step={1}
+              />
               <Divider />
-              <SelectRow label="SHAPE" value={asciiShape} options={shapeOpts} onChange={setAsciiShape} />
+              <SelectRow
+                label="SHAPE"
+                value={asciiShape}
+                options={shapeOpts}
+                onChange={setAsciiShape}
+              />
               <Divider />
               <div className="py-2.5">
-                <span className="mb-2 block text-[11px] tracking-[0.08em] text-white/40">COLOR</span>
+                <span className="mb-2 block text-[11px] tracking-[0.08em] text-white/40">
+                  COLOR
+                </span>
                 <div className="flex flex-wrap gap-1.5">
                   {[
                     { value: "original", label: "ORIGINAL" },
@@ -463,7 +774,13 @@ function EffectsSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =>
   );
 }
 
-function PostProcessingSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function PostProcessingSection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const ppBloomEnabled = useEditorStore((s) => s.ppBloomEnabled);
   const setPpBloomEnabled = useEditorStore((s) => s.setPpBloomEnabled);
   const ppBloomStrength = useEditorStore((s) => s.ppBloomStrength);
@@ -479,22 +796,61 @@ function PostProcessingSection({ isOpen, onToggle }: { isOpen: boolean; onToggle
 
   return (
     <div>
-      <SectionHeader title="POST-PROCESSING" isOpen={isOpen} onToggle={onToggle} />
+      <SectionHeader
+        title="POST-PROCESSING"
+        isOpen={isOpen}
+        onToggle={onToggle}
+      />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-          <ToggleRow label="BLOOM" value={ppBloomEnabled} onChange={setPpBloomEnabled} />
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+          <ToggleRow
+            label="BLOOM"
+            value={ppBloomEnabled}
+            onChange={setPpBloomEnabled}
+          />
           <AnimatedSection isOpen={ppBloomEnabled}>
-            <SliderRow label="STRENGTH" value={ppBloomStrength} onChange={setPpBloomStrength} min={0} max={3} step={0.05} />
+            <SliderRow
+              label="STRENGTH"
+              value={ppBloomStrength}
+              onChange={setPpBloomStrength}
+              min={0}
+              max={3}
+              step={0.05}
+            />
           </AnimatedSection>
           <Divider />
-          <ToggleRow label="CHROMATIC ABERRATION" value={ppChromaticEnabled} onChange={setPpChromaticEnabled} />
+          <ToggleRow
+            label="CHROMATIC ABERRATION"
+            value={ppChromaticEnabled}
+            onChange={setPpChromaticEnabled}
+          />
           <AnimatedSection isOpen={ppChromaticEnabled}>
-            <SliderRow label="OFFSET" value={ppChromaticOffset} onChange={setPpChromaticOffset} min={0} max={0.05} step={0.001} />
+            <SliderRow
+              label="OFFSET"
+              value={ppChromaticOffset}
+              onChange={setPpChromaticOffset}
+              min={0}
+              max={0.05}
+              step={0.001}
+            />
           </AnimatedSection>
           <Divider />
-          <ToggleRow label="FILM GRAIN" value={ppFilmEnabled} onChange={setPpFilmEnabled} />
+          <ToggleRow
+            label="FILM GRAIN"
+            value={ppFilmEnabled}
+            onChange={setPpFilmEnabled}
+          />
           <AnimatedSection isOpen={ppFilmEnabled}>
-            <SliderRow label="INTENSITY" value={ppFilmIntensity} onChange={setPpFilmIntensity} min={0} max={1} step={0.01} />
+            <SliderRow
+              label="INTENSITY"
+              value={ppFilmIntensity}
+              onChange={setPpFilmIntensity}
+              min={0}
+              max={1}
+              step={0.01}
+            />
           </AnimatedSection>
         </div>
       </AnimatedSection>
@@ -502,7 +858,13 @@ function PostProcessingSection({ isOpen, onToggle }: { isOpen: boolean; onToggle
   );
 }
 
-function AdjustmentsSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function AdjustmentsSection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const exposure = useEditorStore((s) => s.exposure);
   const setExposure = useEditorStore((s) => s.setExposure);
   const contrast = useEditorStore((s) => s.contrast);
@@ -514,17 +876,46 @@ function AdjustmentsSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: (
     <div>
       <SectionHeader title="ADJUSTMENTS" isOpen={isOpen} onToggle={onToggle} />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-          <SliderRow label="EXPOSURE" value={exposure} onChange={setExposure} min={0} max={3} step={0.05} />
-          <SliderRow label="CONTRAST" value={contrast} onChange={setContrast} min={0} max={2} step={0.05} />
-          <SliderRow label="SATURATION" value={saturation} onChange={setSaturation} min={0} max={2} step={0.05} />
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+          <SliderRow
+            label="EXPOSURE"
+            value={exposure}
+            onChange={setExposure}
+            min={0}
+            max={3}
+            step={0.05}
+          />
+          <SliderRow
+            label="CONTRAST"
+            value={contrast}
+            onChange={setContrast}
+            min={0}
+            max={2}
+            step={0.05}
+          />
+          <SliderRow
+            label="SATURATION"
+            value={saturation}
+            onChange={setSaturation}
+            min={0}
+            max={2}
+            step={0.05}
+          />
         </div>
       </AnimatedSection>
     </div>
   );
 }
 
-function CameraSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function CameraSection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const cameraFov = useEditorStore((s) => s.cameraFov);
   const setCameraFov = useEditorStore((s) => s.setCameraFov);
   const triggerCameraReset = useEditorStore((s) => s.triggerCameraReset);
@@ -545,15 +936,61 @@ function CameraSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => 
     <div>
       <SectionHeader title="CAMERA" isOpen={isOpen} onToggle={onToggle} />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-          <SliderRow label="TARGET X" value={cameraTargetX} onChange={setCameraTargetX} min={-200} max={200} step={1} />
-          <SliderRow label="TARGET Y" value={cameraTargetY} onChange={setCameraTargetY} min={-200} max={200} step={1} />
-          <SliderRow label="DISTANCE" value={cameraDistance} onChange={setCameraDistance} min={10} max={500} step={1} />
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+          <SliderRow
+            label="TARGET X"
+            value={cameraTargetX}
+            onChange={setCameraTargetX}
+            min={-200}
+            max={200}
+            step={1}
+          />
+          <SliderRow
+            label="TARGET Y"
+            value={cameraTargetY}
+            onChange={setCameraTargetY}
+            min={-200}
+            max={200}
+            step={1}
+          />
+          <SliderRow
+            label="DISTANCE"
+            value={cameraDistance}
+            onChange={setCameraDistance}
+            min={10}
+            max={500}
+            step={1}
+          />
           <Divider />
-          <SliderRow label="AZIMUTH" value={cameraAzimuth * DEG} onChange={(v) => setCameraAzimuth(v / DEG)} min={-180} max={180} step={1} editable />
-          <SliderRow label="POLAR" value={cameraPolar * DEG} onChange={(v) => setCameraPolar(v / DEG)} min={0} max={180} step={1} editable />
+          <SliderRow
+            label="AZIMUTH"
+            value={cameraAzimuth * DEG}
+            onChange={(v) => setCameraAzimuth(v / DEG)}
+            min={-180}
+            max={180}
+            step={1}
+            editable
+          />
+          <SliderRow
+            label="POLAR"
+            value={cameraPolar * DEG}
+            onChange={(v) => setCameraPolar(v / DEG)}
+            min={0}
+            max={180}
+            step={1}
+            editable
+          />
           <Divider />
-          <SliderRow label="FOV" value={cameraFov} onChange={setCameraFov} min={20} max={120} step={1} />
+          <SliderRow
+            label="FOV"
+            value={cameraFov}
+            onChange={setCameraFov}
+            min={20}
+            max={120}
+            step={1}
+          />
           <div className="pt-2">
             <ActionButton label="RESET CAMERA" onClick={triggerCameraReset} />
           </div>
@@ -563,10 +1000,18 @@ function CameraSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => 
   );
 }
 
-function SceneSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function SceneSection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const backgroundColor = useEditorStore((s) => s.backgroundColor);
   const setBackgroundColor = useEditorStore((s) => s.setBackgroundColor);
-  const setUserSelectedBackground = useEditorStore((s) => s.setUserSelectedBackground);
+  const setUserSelectedBackground = useEditorStore(
+    (s) => s.setUserSelectedBackground,
+  );
   const sceneGridEnabled = useEditorStore((s) => s.sceneGridEnabled);
   const setSceneGridEnabled = useEditorStore((s) => s.setSceneGridEnabled);
 
@@ -574,9 +1019,13 @@ function SceneSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => v
     <div>
       <SectionHeader title="SCENE" isOpen={isOpen} onToggle={onToggle} />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
           <div className="flex items-center justify-between py-2.5">
-            <span className="text-[12px] tracking-[0.06em] text-white/50">BACKGROUND</span>
+            <span className="text-[12px] tracking-[0.06em] text-white/50">
+              BACKGROUND
+            </span>
             <input
               type="color"
               value={backgroundColor.slice(0, 7)}
@@ -588,14 +1037,24 @@ function SceneSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => v
             />
           </div>
           <Divider />
-          <ToggleRow label="GRID" value={sceneGridEnabled} onChange={setSceneGridEnabled} />
+          <ToggleRow
+            label="GRID"
+            value={sceneGridEnabled}
+            onChange={setSceneGridEnabled}
+          />
         </div>
       </AnimatedSection>
     </div>
   );
 }
 
-function PlateSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function PlateSection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const plateEnabled = useEditorStore((s) => s.plateEnabled);
   const setPlateEnabled = useEditorStore((s) => s.setPlateEnabled);
   const plateDistance = useEditorStore((s) => s.plateDistance);
@@ -613,7 +1072,10 @@ function PlateSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => v
   const customColor = useEditorStore((s) => s.plateCustomColor);
   const setCustomColor = useEditorStore((s) => s.setPlateCustomColor);
 
-  const presetOptions = MATERIAL_PRESETS.map((p) => ({ value: p.name, label: p.label.toUpperCase() }));
+  const presetOptions = MATERIAL_PRESETS.map((p) => ({
+    value: p.name,
+    label: p.label.toUpperCase(),
+  }));
 
   const handlePresetChange = (name: string) => {
     setMaterialPreset(name);
@@ -629,22 +1091,67 @@ function PlateSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => v
     <div>
       <SectionHeader title="PLATE" isOpen={isOpen} onToggle={onToggle} />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-          <ToggleRow label="ENABLED" value={plateEnabled} onChange={setPlateEnabled} />
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+          <ToggleRow
+            label="ENABLED"
+            value={plateEnabled}
+            onChange={setPlateEnabled}
+          />
           <AnimatedSection isOpen={plateEnabled}>
             <div className="pt-1">
-              <SliderRow label="DISTANCE" value={plateDistance} onChange={setPlateDistance} min={0} max={100} step={1} />
+              <SliderRow
+                label="DISTANCE"
+                value={plateDistance}
+                onChange={setPlateDistance}
+                min={0}
+                max={100}
+                step={1}
+              />
               <Divider />
-              <SelectRow label="MATERIAL PRESET" value={materialPreset} options={presetOptions} onChange={handlePresetChange} />
+              <SelectRow
+                label="MATERIAL PRESET"
+                value={materialPreset}
+                options={presetOptions}
+                onChange={handlePresetChange}
+              />
               <Divider />
-              <SliderRow label="ROUGHNESS" value={roughness} onChange={setRoughness} min={0} max={1} step={0.01} />
-              <SliderRow label="METALNESS" value={metalness} onChange={setMetalness} min={0} max={1} step={0.01} />
-              <SliderRow label="CLEARCOAT" value={clearcoat} onChange={setClearcoat} min={0} max={1} step={0.01} />
+              <SliderRow
+                label="ROUGHNESS"
+                value={roughness}
+                onChange={setRoughness}
+                min={0}
+                max={1}
+                step={0.01}
+              />
+              <SliderRow
+                label="METALNESS"
+                value={metalness}
+                onChange={setMetalness}
+                min={0}
+                max={1}
+                step={0.01}
+              />
+              <SliderRow
+                label="CLEARCOAT"
+                value={clearcoat}
+                onChange={setClearcoat}
+                min={0}
+                max={1}
+                step={0.01}
+              />
               <Divider />
-              <ToggleRow label="CUSTOM COLOR" value={useCustomColor} onChange={setUseCustomColor} />
+              <ToggleRow
+                label="CUSTOM COLOR"
+                value={useCustomColor}
+                onChange={setUseCustomColor}
+              />
               <AnimatedSection isOpen={useCustomColor}>
                 <div className="flex items-center justify-between py-2.5">
-                  <span className="text-[12px] tracking-[0.06em] text-white/50">COLOR</span>
+                  <span className="text-[12px] tracking-[0.06em] text-white/50">
+                    COLOR
+                  </span>
                   <input
                     type="color"
                     value={customColor}
@@ -661,7 +1168,13 @@ function PlateSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => v
   );
 }
 
-function RotationSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function RotationSection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const rotationSpeedX = useEditorStore((s) => s.rotationSpeedX);
   const setRotationSpeedX = useEditorStore((s) => s.setRotationSpeedX);
   const rotationSpeedY = useEditorStore((s) => s.rotationSpeedY);
@@ -680,21 +1193,71 @@ function RotationSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =
     <div>
       <SectionHeader title="ROTATION" isOpen={isOpen} onToggle={onToggle} />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-          <SliderRow label="X ANGLE" value={modelRotationX * DEG} onChange={(v) => setModelRotationX(v / DEG)} min={-180} max={180} step={1} />
-          <SliderRow label="Y ANGLE" value={modelRotationY * DEG} onChange={(v) => setModelRotationY(v / DEG)} min={-180} max={180} step={1} />
-          <SliderRow label="Z ANGLE" value={modelRotationZ * DEG} onChange={(v) => setModelRotationZ(v / DEG)} min={-180} max={180} step={1} />
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+          <SliderRow
+            label="X ANGLE"
+            value={modelRotationX * DEG}
+            onChange={(v) => setModelRotationX(v / DEG)}
+            min={-180}
+            max={180}
+            step={1}
+          />
+          <SliderRow
+            label="Y ANGLE"
+            value={modelRotationY * DEG}
+            onChange={(v) => setModelRotationY(v / DEG)}
+            min={-180}
+            max={180}
+            step={1}
+          />
+          <SliderRow
+            label="Z ANGLE"
+            value={modelRotationZ * DEG}
+            onChange={(v) => setModelRotationZ(v / DEG)}
+            min={-180}
+            max={180}
+            step={1}
+          />
           <Divider />
-          <SliderRow label="X SPEED" value={rotationSpeedX} onChange={setRotationSpeedX} min={-2} max={2} step={0.05} />
-          <SliderRow label="Y SPEED" value={rotationSpeedY} onChange={setRotationSpeedY} min={-2} max={2} step={0.05} />
-          <SliderRow label="Z SPEED" value={rotationSpeedZ} onChange={setRotationSpeedZ} min={-2} max={2} step={0.05} />
+          <SliderRow
+            label="X SPEED"
+            value={rotationSpeedX}
+            onChange={setRotationSpeedX}
+            min={-2}
+            max={2}
+            step={0.05}
+          />
+          <SliderRow
+            label="Y SPEED"
+            value={rotationSpeedY}
+            onChange={setRotationSpeedY}
+            min={-2}
+            max={2}
+            step={0.05}
+          />
+          <SliderRow
+            label="Z SPEED"
+            value={rotationSpeedZ}
+            onChange={setRotationSpeedZ}
+            min={-2}
+            max={2}
+            step={0.05}
+          />
         </div>
       </AnimatedSection>
     </div>
   );
 }
 
-function PositionSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function PositionSection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const positionOffsetX = useEditorStore((s) => s.positionOffsetX);
   const setPositionOffsetX = useEditorStore((s) => s.setPositionOffsetX);
   const positionOffsetY = useEditorStore((s) => s.positionOffsetY);
@@ -707,10 +1270,33 @@ function PositionSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =
     <div>
       <SectionHeader title="POSITION" isOpen={isOpen} onToggle={onToggle} />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
-          <SliderRow label="X OFFSET" value={positionOffsetX} onChange={setPositionOffsetX} min={-100} max={100} step={1} />
-          <SliderRow label="Y OFFSET" value={positionOffsetY} onChange={setPositionOffsetY} min={-100} max={100} step={1} />
-          <SliderRow label="Z OFFSET" value={positionOffsetZ} onChange={setPositionOffsetZ} min={-100} max={100} step={1} />
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+          <SliderRow
+            label="X OFFSET"
+            value={positionOffsetX}
+            onChange={setPositionOffsetX}
+            min={-100}
+            max={100}
+            step={1}
+          />
+          <SliderRow
+            label="Y OFFSET"
+            value={positionOffsetY}
+            onChange={setPositionOffsetY}
+            min={-100}
+            max={100}
+            step={1}
+          />
+          <SliderRow
+            label="Z OFFSET"
+            value={positionOffsetZ}
+            onChange={setPositionOffsetZ}
+            min={-100}
+            max={100}
+            step={1}
+          />
           <div className="pt-2">
             <ActionButton label="RESET POSITION" onClick={resetPosition} />
           </div>
@@ -720,7 +1306,13 @@ function PositionSection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =
   );
 }
 
-function DisplaySection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }) {
+function DisplaySection({
+  isOpen,
+  onToggle,
+}: {
+  isOpen: boolean;
+  onToggle: () => void;
+}) {
   const backgroundColor = useEditorStore((s) => s.backgroundColor);
   const setBackgroundColor = useEditorStore((s) => s.setBackgroundColor);
   const useBloom = useEditorStore((s) => s.useBloom);
@@ -732,9 +1324,13 @@ function DisplaySection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =>
     <div>
       <SectionHeader title="DISPLAY" isOpen={isOpen} onToggle={onToggle} />
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-4 py-1 pb-3" style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
+        <div
+          className="px-4 py-1 pb-3"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
           <div className="flex items-center justify-between py-2.5">
-            <span className="text-[12px] tracking-[0.06em] text-white/50">BACKGROUND</span>
+            <span className="text-[12px] tracking-[0.06em] text-white/50">
+              BACKGROUND
+            </span>
             <input
               type="color"
               value={backgroundColor}
@@ -745,7 +1341,14 @@ function DisplaySection({ isOpen, onToggle }: { isOpen: boolean; onToggle: () =>
           <Divider />
           <ToggleRow label="BLOOM" value={useBloom} onChange={setUseBloom} />
           <AnimatedSection isOpen={useBloom}>
-            <SliderRow label="INTENSITY" value={bloomIntensity} onChange={setBloomIntensity} min={0} max={3} step={0.1} />
+            <SliderRow
+              label="INTENSITY"
+              value={bloomIntensity}
+              onChange={setBloomIntensity}
+              min={0}
+              max={3}
+              step={0.1}
+            />
           </AnimatedSection>
         </div>
       </AnimatedSection>

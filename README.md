@@ -22,7 +22,6 @@
 
 https://github.com/user-attachments/assets/eaa35f10-2635-4595-8841-2f094c7cbcbe
 
-
 Make3D is a free, open-source browser tool that converts SVG files into interactive 3D models with cinematic post-processing, stylized effects, and real-time code generation. No installs, no accounts, no server uploads. Everything runs locally in your browser.
 
 ---
@@ -31,37 +30,37 @@ Make3D is a free, open-source browser tool that converts SVG files into interact
 
 ### Core
 
-| Category | What you can do |
-|---|---|
-| **Geometry** | Control extrusion depth, bevel thickness, bevel size, and smoothness |
-| **Materials** | PBR presets (Matte Metal, Brushed Metal, Polished Metal, Plastic, Glass) with fine control over roughness, metalness, and clearcoat |
-| **Custom Color** | Override all SVG colors with a single color picker |
-| **Environment** | 9 HDRI presets plus custom HDRI upload for realistic reflections |
-| **Compare** | Drag a before/after slider between the flat SVG and the 3D result |
+| Category         | What you can do                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| **Geometry**     | Control extrusion depth, bevel thickness, bevel size, and smoothness                                                                |
+| **Materials**    | PBR presets (Matte Metal, Brushed Metal, Polished Metal, Plastic, Glass) with fine control over roughness, metalness, and clearcoat |
+| **Custom Color** | Override all SVG colors with a single color picker                                                                                  |
+| **Environment**  | 9 HDRI presets plus custom HDRI upload for realistic reflections                                                                    |
+| **Compare**      | Drag a before/after slider between the flat SVG and the 3D result                                                                   |
 
 ### Lighting, effects, and look
 
-| Category | What you can do |
-|---|---|
-| **360 degree Lighting Bar** | Draggable handle on the right edge of the canvas rotates the main directional light around the model; highlights and shadows update in real time |
-| **Effects - ASCII** | Render the scene as a dot/shape grid in 8 patterns (Mixed, Blocks, Circles, Lines, Diagonal, Cross, Diamond, Hash) with Original/Duotone/Randomize color modes, adjustable Size, Brightness, and Spacing |
-| **Post-Processing** | Toggleable Bloom, Chromatic Aberration, and Film Grain. Combining Bloom with Chromatic Aberration produces the chrome/liquid-metal look |
-| **Adjustments** | Real-time Exposure, Contrast, and Saturation for cinematic grading |
-| **Camera** | FOV slider and one-click Reset Camera |
-| **Scene** | Background color picker and toggleable grid floor |
-| **Rotation** | Independent per-axis X / Y / Z speed sliders plus the classic auto-rotate toggle |
-| **Position** | X / Y / Z offset sliders with Reset |
+| Category                    | What you can do                                                                                                                                                                                          |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **360 degree Lighting Bar** | Draggable handle on the right edge of the canvas rotates the main directional light around the model; highlights and shadows update in real time                                                         |
+| **Effects - ASCII**         | Render the scene as a dot/shape grid in 8 patterns (Mixed, Blocks, Circles, Lines, Diagonal, Cross, Diamond, Hash) with Original/Duotone/Randomize color modes, adjustable Size, Brightness, and Spacing |
+| **Post-Processing**         | Toggleable Bloom, Chromatic Aberration, and Film Grain. Combining Bloom with Chromatic Aberration produces the chrome/liquid-metal look                                                                  |
+| **Adjustments**             | Real-time Exposure, Contrast, and Saturation for cinematic grading                                                                                                                                       |
+| **Camera**                  | FOV slider and one-click Reset Camera                                                                                                                                                                    |
+| **Scene**                   | Background color picker and toggleable grid floor                                                                                                                                                        |
+| **Rotation**                | Independent per-axis X / Y / Z speed sliders plus the classic auto-rotate toggle                                                                                                                         |
+| **Position**                | X / Y / Z offset sliders with Reset                                                                                                                                                                      |
 
 ### Export
 
-| Format | Details |
-|---|---|
-| **PNG** | Transparent background, rendered at 3x resolution, composites the ASCII overlay and all post-processing |
-| **STL** | Mesh for 3D printing and CAD tools |
-| **GLB** | Binary GLTF with PBR materials, textures, and color |
-| **GLTF** | Text-based GLTF |
-| **MP4** | Rotating video up to 60 seconds, captures every active effect |
-| **GIF** | Animated GIF (capped at 10 seconds to keep file size sane) |
+| Format       | Details                                                                                                                                       |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **PNG**      | Transparent background, rendered at 3x resolution, composites the ASCII overlay and all post-processing                                       |
+| **STL**      | Mesh for 3D printing and CAD tools                                                                                                            |
+| **GLB**      | Binary GLTF with PBR materials, textures, and color                                                                                           |
+| **GLTF**     | Text-based GLTF                                                                                                                               |
+| **MP4**      | Rotating video up to 60 seconds, captures every active effect                                                                                 |
+| **GIF**      | Animated GIF (capped at 10 seconds to keep file size sane)                                                                                    |
 | **Get Code** | Live Three.js HTML file that mirrors every current setting and updates as you move sliders. Save as .html, open in any browser, no npm needed |
 
 ---
@@ -159,17 +158,17 @@ make3d/
 
 ## Tech Stack
 
-| Layer | Library |
-|---|---|
-| Framework | Next.js 16 (App Router, Turbopack) |
-| 3D Rendering | Three.js, React Three Fiber, Drei |
+| Layer           | Library                                     |
+| --------------- | ------------------------------------------- |
+| Framework       | Next.js 16 (App Router, Turbopack)          |
+| 3D Rendering    | Three.js, React Three Fiber, Drei           |
 | Post-Processing | @react-three/postprocessing, postprocessing |
-| State | Zustand |
-| Animation | Framer Motion |
-| Styling | Tailwind CSS v4 |
-| Language | TypeScript |
-| Video / GIF | MediaRecorder API, gif.js |
-| HDRI | @pmndrs/assets |
+| State           | Zustand                                     |
+| Animation       | Framer Motion                               |
+| Styling         | Tailwind CSS v4                             |
+| Language        | TypeScript                                  |
+| Video / GIF     | MediaRecorder API, gif.js                   |
+| HDRI            | @pmndrs/assets                              |
 
 ---
 

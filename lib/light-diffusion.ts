@@ -11,10 +11,16 @@ const MAX_WRAP = 0.6;
 // light/shadow terminator, while a diffused source (softbox) shades faces
 // gradually. Wraps the diffuse term so faces turn into shade smoothly
 export const LIGHT_DIFFUSION_SHADER = {
-  onBeforeCompile: (shader: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }) => {
+  onBeforeCompile: (shader: {
+    uniforms: Record<string, THREE.IUniform>;
+    fragmentShader: string;
+  }) => {
     shader.uniforms.lightWrap = LIGHT_WRAP;
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float lightWrap;")
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform float lightWrap;",
+      )
       .replace(
         "float dotNL = saturate( dot( geometryNormal, directLight.direction ) );",
         "float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + lightWrap ) / ( 1.0 + lightWrap ) );",

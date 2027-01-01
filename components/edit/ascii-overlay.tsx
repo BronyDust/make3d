@@ -7,7 +7,15 @@ interface AsciiOverlayProps {
   sourceCanvasRef: React.RefObject<HTMLCanvasElement | null>;
 }
 
-const SHAPES = ["Blocks", "Circles", "Lines", "Diagonal", "Cross", "Diamond", "Hash"];
+const SHAPES = [
+  "Blocks",
+  "Circles",
+  "Lines",
+  "Diagonal",
+  "Cross",
+  "Diamond",
+  "Hash",
+];
 
 function drawShape(
   ctx: CanvasRenderingContext2D,
@@ -27,13 +35,23 @@ function drawShape(
       ctx.fill();
       break;
     case "Lines":
-      ctx.fillRect(x - half, y - Math.max(1, size * 0.18), size, Math.max(1, size * 0.36));
+      ctx.fillRect(
+        x - half,
+        y - Math.max(1, size * 0.18),
+        size,
+        Math.max(1, size * 0.36),
+      );
       break;
     case "Diagonal": {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(Math.PI / 4);
-      ctx.fillRect(-half, -Math.max(1, size * 0.18), size, Math.max(1, size * 0.36));
+      ctx.fillRect(
+        -half,
+        -Math.max(1, size * 0.18),
+        size,
+        Math.max(1, size * 0.36),
+      );
       ctx.restore();
       break;
     }

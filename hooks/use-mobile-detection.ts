@@ -87,11 +87,12 @@ export function useFullscreenSupport() {
 
   useEffect(() => {
     if (typeof window !== "undefined") {
+      const doc = document as Document & Record<string, unknown>;
       const hasFullscreenSupport = !!(
         document.fullscreenEnabled ||
-        (document as any).webkitFullscreenEnabled ||
-        (document as any).mozFullScreenEnabled ||
-        (document as any).msFullscreenEnabled
+        doc.webkitFullscreenEnabled ||
+        doc.mozFullScreenEnabled ||
+        doc.msFullscreenEnabled
       );
       setIsFullscreenSupported(hasFullscreenSupport);
     }

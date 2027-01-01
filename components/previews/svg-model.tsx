@@ -77,26 +77,28 @@ const applySpread = (
   newShape.setFromPoints(newPoints);
 
   if (shape.holes && shape.holes.length > 0) {
-    newShape.holes = shape.holes.map((hole) => {
-      const holePts = hole.getPoints();
-      const holeCenter = new THREE.Vector2();
-      for (const pt of holePts) {
-        holeCenter.add(pt);
-      }
-      holeCenter.divideScalar(holePts.length);
+    newShape.holes.push(
+      ...shape.holes.map((hole) => {
+        const holePts = hole.getPoints();
+        const holeCenter = new THREE.Vector2();
+        for (const pt of holePts) {
+          holeCenter.add(pt);
+        }
+        holeCenter.divideScalar(holePts.length);
 
-      const newHole = new THREE.Path();
-      const holeScaleAmount = 1 + amount / 200;
+        const newHole = new THREE.Path();
+        const holeScaleAmount = 1 + amount / 200;
 
-      const newHolePoints = holePts.map((pt) => {
-        const dir = new THREE.Vector2().subVectors(pt, holeCenter);
-        const scaledDir = dir.multiplyScalar(holeScaleAmount);
-        return holeCenter.clone().add(scaledDir);
-      });
+        const newHolePoints = holePts.map((pt) => {
+          const dir = new THREE.Vector2().subVectors(pt, holeCenter);
+          const scaledDir = dir.multiplyScalar(holeScaleAmount);
+          return holeCenter.clone().add(scaledDir);
+        });
 
-      newHole.setFromPoints(newHolePoints);
-      return newHole;
-    });
+        newHole.setFromPoints(newHolePoints);
+        return newHole;
+      }),
+    );
   }
 
   return newShape;
@@ -154,7 +156,10 @@ export const SVGModel = forwardRef<THREE.Group, SVGModelProps>(
           .replace(/[™®©]/g, "")
           .replace(/&trade;|&reg;|&copy;/g, "")
           // Escape bare & that are not already part of an XML entity reference
-          .replace(/&(?!(?:#\d+|#x[\da-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);)/g, "&amp;");
+          .replace(
+            /&(?!(?:#\d+|#x[\da-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);)/g,
+            "&amp;",
+          );
 
         const parser = new DOMParser();
         const svgDoc = parser.parseFromString(

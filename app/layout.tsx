@@ -29,10 +29,12 @@ const clashGrotesk = LocalFont({
 
 export const metadata: Metadata = {
   title: "Make3D - SVG to 3D in Seconds",
-  description: "Transform any SVG into a stunning 3D model. Customize materials, lighting, and export in seconds. No code. No installs.",
+  description:
+    "Transform any SVG into a stunning 3D model. Customize materials, lighting, and export in seconds. No code. No installs.",
   openGraph: {
     title: "Make3D - SVG to 3D in Seconds",
-    description: "Transform any SVG into a stunning 3D model. Customize materials, lighting, and export in seconds. No code. No installs.",
+    description:
+      "Transform any SVG into a stunning 3D model. Customize materials, lighting, and export in seconds. No code. No installs.",
     url: "https://make3d.app/",
     siteName: "Make3D",
     images: [
@@ -49,7 +51,8 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "Make3D - SVG to 3D in Seconds",
-    description: "Transform any SVG into a stunning 3D model. Customize materials, lighting, and export in seconds.",
+    description:
+      "Transform any SVG into a stunning 3D model. Customize materials, lighting, and export in seconds.",
     images: ["/twitter-image-v1.png"],
   },
 };
@@ -62,7 +65,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta
+          name="viewport"
+          content="width=device-width, initial-scale=1, viewport-fit=cover"
+        />
         {/* <script
           crossOrigin="anonymous"
           src="//unpkg.com/react-scan/dist/auto.global.js"

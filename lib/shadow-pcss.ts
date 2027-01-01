@@ -160,9 +160,16 @@ float PCSSPointShadow(sampler2D shadowMap, vec3 bd3D, float dp, float texelSizeY
 // Patches three's shadowmap chunk: PCSS for planar lights (drei-style early
 // return in getShadow) and for point lights (PCSSPointShadow call replacing
 // the fixed 9-tap kernel in getPointShadow). Returns the patched chunk.
-export const patchShadowChunk = (chunk: string, size: number, samples: number) => {
+export const patchShadowChunk = (
+  chunk: string,
+  size: number,
+  samples: number,
+) => {
   const glsl = pcssShadowGLSL(size, samples);
-  let out = chunk.replace("#ifdef USE_SHADOWMAP", "#ifdef USE_SHADOWMAP\n" + glsl);
+  let out = chunk.replace(
+    "#ifdef USE_SHADOWMAP",
+    "#ifdef USE_SHADOWMAP\n" + glsl,
+  );
   // planar: early return before the per-type branches
   out = out.replace(
     "#if defined( SHADOWMAP_TYPE_PCF )",
@@ -186,9 +193,7 @@ export const resetShadowMaterials = (
 ) => {
   scene.traverse((object) => {
     const material = (object as THREE.Mesh).material as
-      | THREE.Material
-      | THREE.Material[]
-      | undefined;
+      THREE.Material | THREE.Material[] | undefined;
     if (!material) return;
     gl.properties.remove(material as unknown as object);
     const materials = Array.isArray(material) ? material : [material];

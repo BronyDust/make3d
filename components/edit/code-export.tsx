@@ -11,9 +11,16 @@ const PCSS_SHADOW_SAMPLES = 17;
 import { LIGHT_DIFFUSION_EXPORT } from "@/lib/light-diffusion";
 import { toast } from "sonner";
 
-function AnimatedSection({ isOpen, children }: { isOpen: boolean; children: React.ReactNode }) {
+function AnimatedSection({
+  isOpen,
+  children,
+}: {
+  isOpen: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div className={`grid transition-all duration-300 ease-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+    <div
+      className={`grid transition-all duration-300 ease-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
       <div className="overflow-hidden">{children}</div>
     </div>
   );
@@ -75,9 +82,14 @@ interface CodeOpts {
 function generateHTML(o: CodeOpts): string {
   const curveSegs = Math.max(32, o.bevelSegments * 4);
 
-  const hasColorGrade = Math.abs(o.contrast - 1) > 0.001 || Math.abs(o.saturation - 1) > 0.001;
+  const hasColorGrade =
+    Math.abs(o.contrast - 1) > 0.001 || Math.abs(o.saturation - 1) > 0.001;
   const useComposer =
-    o.useBloom || o.ppBloomEnabled || o.ppChromaticEnabled || o.ppFilmEnabled || hasColorGrade;
+    o.useBloom ||
+    o.ppBloomEnabled ||
+    o.ppChromaticEnabled ||
+    o.ppFilmEnabled ||
+    hasColorGrade;
 
   // Use three/addons exclusively - no external CDN bundles, no sandbox
   // issues. Parameters below are tuned to approximate the look of the
@@ -250,7 +262,9 @@ composer.addPass(new ShaderPass(ColorGradeShader));`
 composer.addPass(new OutputPass());`
     : "";
 
-  const renderCall = useComposer ? "composer.render();" : "renderer.render(scene, camera);";
+  const renderCall = useComposer
+    ? "composer.render();"
+    : "renderer.render(scene, camera);";
   const resizeComposer = useComposer
     ? "\n  composer.setSize(window.innerWidth, window.innerHeight);"
     : "";
@@ -484,9 +498,7 @@ const clock = new THREE.Clock();
   requestAnimationFrame(animate);
   const delta = clock.getDelta();${rotationBlock}
   controls.update();
-  ${renderCall}${
-    o.effectType === "ascii" ? "\n  updateAscii();" : ""
-  }
+  ${renderCall}${o.effectType === "ascii" ? "\n  updateAscii();" : ""}
 })();
 </script>
 </body>
@@ -558,30 +570,106 @@ export function CodeExport({
   const code = useMemo(() => {
     if (!svgData) return null;
     return generateHTML({
-      svgData, depth, bevelEnabled, bevelThickness, bevelSize, bevelSegments,
-      roughness, metalness, clearcoat, transmission, envMapIntensity,
-      useCustomColor, customColor, backgroundColor,
-      autoRotate, autoRotateSpeed, useBloom, bloomIntensity,
-      lightColor, lightIntensity, lightDistance, lightOffsetX, lightOffsetY, lightRenderShadows, lightDiffusion, lightShadowSoftness,
-      effectType, asciiSize, asciiBrightness, asciiSpacing, asciiShape, asciiColorMode,
-      ppBloomEnabled, ppBloomStrength, ppChromaticEnabled, ppChromaticOffset, ppFilmEnabled, ppFilmIntensity,
-      exposure, contrast, saturation,
-      cameraFov, sceneGridEnabled,
-      rotationSpeedX, rotationSpeedY, rotationSpeedZ,
-      positionOffsetX, positionOffsetY, positionOffsetZ,
+      svgData,
+      depth,
+      bevelEnabled,
+      bevelThickness,
+      bevelSize,
+      bevelSegments,
+      roughness,
+      metalness,
+      clearcoat,
+      transmission,
+      envMapIntensity,
+      useCustomColor,
+      customColor,
+      backgroundColor,
+      autoRotate,
+      autoRotateSpeed,
+      useBloom,
+      bloomIntensity,
+      lightColor,
+      lightIntensity,
+      lightDistance,
+      lightOffsetX,
+      lightOffsetY,
+      lightRenderShadows,
+      lightDiffusion,
+      lightShadowSoftness,
+      effectType,
+      asciiSize,
+      asciiBrightness,
+      asciiSpacing,
+      asciiShape,
+      asciiColorMode,
+      ppBloomEnabled,
+      ppBloomStrength,
+      ppChromaticEnabled,
+      ppChromaticOffset,
+      ppFilmEnabled,
+      ppFilmIntensity,
+      exposure,
+      contrast,
+      saturation,
+      cameraFov,
+      sceneGridEnabled,
+      rotationSpeedX,
+      rotationSpeedY,
+      rotationSpeedZ,
+      positionOffsetX,
+      positionOffsetY,
+      positionOffsetZ,
     });
   }, [
-    svgData, depth, bevelEnabled, bevelThickness, bevelSize, bevelSegments,
-    roughness, metalness, clearcoat, transmission, envMapIntensity,
-    useCustomColor, customColor, backgroundColor,
-    autoRotate, autoRotateSpeed, useBloom, bloomIntensity,
-    lightColor, lightIntensity, lightDistance, lightOffsetX, lightOffsetY, lightRenderShadows, lightDiffusion, lightShadowSoftness,
-    effectType, asciiSize, asciiBrightness, asciiSpacing, asciiShape, asciiColorMode,
-    ppBloomEnabled, ppBloomStrength, ppChromaticEnabled, ppChromaticOffset, ppFilmEnabled, ppFilmIntensity,
-    exposure, contrast, saturation,
-    cameraFov, sceneGridEnabled,
-    rotationSpeedX, rotationSpeedY, rotationSpeedZ,
-    positionOffsetX, positionOffsetY, positionOffsetZ,
+    svgData,
+    depth,
+    bevelEnabled,
+    bevelThickness,
+    bevelSize,
+    bevelSegments,
+    roughness,
+    metalness,
+    clearcoat,
+    transmission,
+    envMapIntensity,
+    useCustomColor,
+    customColor,
+    backgroundColor,
+    autoRotate,
+    autoRotateSpeed,
+    useBloom,
+    bloomIntensity,
+    lightColor,
+    lightIntensity,
+    lightDistance,
+    lightOffsetX,
+    lightOffsetY,
+    lightRenderShadows,
+    lightDiffusion,
+    lightShadowSoftness,
+    effectType,
+    asciiSize,
+    asciiBrightness,
+    asciiSpacing,
+    asciiShape,
+    asciiColorMode,
+    ppBloomEnabled,
+    ppBloomStrength,
+    ppChromaticEnabled,
+    ppChromaticOffset,
+    ppFilmEnabled,
+    ppFilmIntensity,
+    exposure,
+    contrast,
+    saturation,
+    cameraFov,
+    sceneGridEnabled,
+    rotationSpeedX,
+    rotationSpeedY,
+    rotationSpeedZ,
+    positionOffsetX,
+    positionOffsetY,
+    positionOffsetZ,
   ]);
 
   const handleCopy = async () => {
@@ -619,7 +707,8 @@ export function CodeExport({
         className="flex w-full items-center justify-between px-4 py-3 font-mono uppercase transition-all duration-200 hover:bg-white/[0.03]">
         <div className="flex items-center gap-2">
           <Code2 className="h-4 w-4 text-white/30" />
-          <span className={`text-[13px] font-medium tracking-[0.08em] transition-colors ${isOpen ? "text-white" : "text-white/55"}`}>
+          <span
+            className={`text-[13px] font-medium tracking-[0.08em] transition-colors ${isOpen ? "text-white" : "text-white/55"}`}>
             GET CODE
           </span>
         </div>
@@ -629,17 +718,23 @@ export function CodeExport({
       </button>
 
       <AnimatedSection isOpen={isOpen}>
-        <div className="px-3 pb-4 pt-1 font-mono" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+        <div
+          className="px-3 pt-1 pb-4 font-mono"
+          style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
           <p className="mb-3 text-[11px] leading-relaxed tracking-[0.05em] text-white/35 uppercase">
-            Live Three.js HTML · save as <span className="text-white/55">.html</span> · open in any browser
+            Live Three.js HTML · save as{" "}
+            <span className="text-white/55">.html</span> · open in any browser
           </p>
 
           {/* Code block */}
           <div
             className="relative rounded-sm"
-            style={{ background: "rgba(0,0,0,0.5)", border: "1px solid rgba(255,255,255,0.08)" }}>
+            style={{
+              background: "rgba(0,0,0,0.5)",
+              border: "1px solid rgba(255,255,255,0.08)",
+            }}>
             {/* Action buttons */}
-            <div className="absolute right-2 top-2 z-10 flex gap-1.5">
+            <div className="absolute top-2 right-2 z-10 flex gap-1.5">
               <button
                 onClick={handleDownload}
                 className="flex items-center gap-1.5 rounded-sm px-2 py-1 text-[11px] font-medium tracking-[0.06em] transition-all duration-200"
@@ -654,11 +749,21 @@ export function CodeExport({
                 onClick={handleCopy}
                 className="flex items-center gap-1.5 rounded-sm px-2 py-1 text-[11px] font-medium tracking-[0.06em] transition-all duration-200"
                 style={{
-                  background: copied ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.07)",
-                  border: copied ? "1px solid rgba(255,255,255,0.4)" : "1px solid rgba(255,255,255,0.12)",
-                  color: copied ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.4)",
+                  background: copied
+                    ? "rgba(255,255,255,0.15)"
+                    : "rgba(255,255,255,0.07)",
+                  border: copied
+                    ? "1px solid rgba(255,255,255,0.4)"
+                    : "1px solid rgba(255,255,255,0.12)",
+                  color: copied
+                    ? "rgba(255,255,255,0.9)"
+                    : "rgba(255,255,255,0.4)",
                 }}>
-                {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                {copied ? (
+                  <Check className="h-3 w-3" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
                 {copied ? "COPIED" : "COPY"}
               </button>
             </div>
@@ -673,14 +778,16 @@ export function CodeExport({
                 scrollbarWidth: "thin",
                 scrollbarColor: "rgba(255,255,255,0.1) transparent",
                 whiteSpace: "pre",
-                fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
+                fontFamily:
+                  "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
               }}>
               {code}
             </pre>
           </div>
 
           <p className="mt-2.5 text-[9.5px] leading-relaxed tracking-[0.06em] text-white/20 uppercase">
-            Updates live · no npm needed · uses CDN Three.js · open in any browser
+            Updates live · no npm needed · uses CDN Three.js · open in any
+            browser
           </p>
         </div>
       </AnimatedSection>
