@@ -157,9 +157,13 @@ float PCSSPointShadow(sampler2D shadowMap, vec3 bd3D, float dp, float texelSizeY
 }
 `;
 
-// Patches three's shadowmap chunk: PCSS for planar lights (drei-style early
-// return in getShadow) and for point lights (PCSSPointShadow call replacing
-// the fixed 9-tap kernel in getPointShadow). Returns the patched chunk.
+// Patches three's shadowmap chunk. Three 0.188 rewrote the shadow pipeline:
+// planar shadows use sampler2DShadow and point shadows samplerCubeShadow —
+// depth comparison happens in hardware, so the classic PCSS blocker search
+// (unpackRGBAToDepth on raw depth texels) is impossible. The patch instead
+// scales the built-in vogel-disk kernels' radius (and the point light's tap
+// count) by the softness setting, and keeps the GLSL-injection path for
+// older three versions whose chunks still expose raw depth texels.
 export const patchShadowChunk = (
   chunk: string,
   size: number,
@@ -167,7 +171,42 @@ export const patchShadowChunk = (
 ) => {
   // Hard guard: injecting twice breaks GLSL compilation ("function already
   // has a body"), so patching an already-patched chunk is a no-op
-  if (chunk.includes(PATCH_MARKER)) return chunk;
+  if (chunk.includes(PATCH_MARKER) || chunk.includes(SOFTNESS_MARKER))
+    return chunk;
+
+  // ── three ≥ 0.188 pipeline (hardware depth-compare shadow samplers) ──
+  if (!chunk.includes("unpackRGBAToDepth")) {
+    // Softness 0–1 maps through shadowSoftnessToSize (2..60); a radius
+    // multiplier of size/10 gives 0.2× (crisp) to 6× (very soft)
+    const radiusScale = (size / 10).toFixed(2);
+    const tapCount = Math.max(5, samples | 0);
+    const out = [
+      // planar (PCF/PCF_SOFT branches): widen the vogel disk radius
+      ["vec2 radius = shadowRadius * texelSize;",
+       `vec2 radius = shadowRadius * texelSize * float(${radiusScale});`],
+      // point (samplerCubeShadow): widen the direction-space offsets
+      ["float texelSize = shadowRadius / shadowMapSize.x;",
+       `float texelSize = shadowRadius / shadowMapSize.x * float(${radiusScale});`],
+      // point: raise the tap count from the built-in 5
+      ["for ( int i = 0; i < 5; i ++ ) {",
+       `for ( int i = 0; i < ${tapCount}; i ++ ) {`],
+      ["vogelDiskSample( i, 5, phi )",
+       `vogelDiskSample( i, ${tapCount}, phi )`],
+      ["shadow *= 0.2;",
+       `shadow *= ${tapCount > 0 ? (1 / tapCount).toFixed(4) : "0.2"};`],
+    ] as const;
+    let scaled = chunk;
+    for (const [from, to] of out) {
+      scaled = scaled.split(from).join(to);
+    }
+    // Marker comment keeps the idempotency guard working for this path
+    return scaled.replace(
+      "#ifdef USE_SHADOWMAP",
+      "// PCSS_SOFTNESS_PATCH\n#ifdef USE_SHADOWMAP",
+    );
+  }
+
+  // ── legacy pipeline (raw depth texels, unpackRGBAToDepth available) ──
   const glsl = pcssShadowGLSL(size, samples);
   let out = chunk.replace(
     "#ifdef USE_SHADOWMAP",
@@ -219,6 +258,8 @@ export const resetShadowMaterials = (
 // fail to compile until a full reload.
 const PRISTINE_KEY = "__pcssPristineShadowmapChunk";
 const PATCH_MARKER = "PCSSPointShadow";
+// Marker for the three ≥ 0.188 softness-scale path (no GLSL injection)
+const SOFTNESS_MARKER = "PCSS_SOFTNESS_PATCH";
 
 // Recover a pristine chunk from one that was patched before the pristine
 // copy was saved (e.g. a hot reload reset this module's state, or a
@@ -257,8 +298,10 @@ const shadowChunkState = () => {
     set appliedSize(v: number) {
       store.__pcssAppliedSize = v;
     },
-    isPatched: () =>
-      THREE.ShaderChunk.shadowmap_pars_fragment.includes(PATCH_MARKER),
+    isPatched: () => {
+      const c = THREE.ShaderChunk.shadowmap_pars_fragment;
+      return c.includes(PATCH_MARKER) || c.includes(SOFTNESS_MARKER);
+    },
   };
 };
 
