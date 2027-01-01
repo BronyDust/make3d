@@ -26,7 +26,7 @@ import {
 import { getAnimatableParam } from "@/lib/animatable-params";
 
 // Horizontal timeline metrics: 1 second of timeline = PX_PER_SEC pixels
-const PX_PER_SEC = 100;
+const PX_PER_SEC = 300;
 // Width of the sticky parameter-label column
 const LABEL_W = 160;
 
@@ -300,16 +300,24 @@ export function TimelinePanel() {
                 onPointerDown={startScrub}
                 className="relative h-7 shrink-0 cursor-pointer bg-white/[0.02] select-none"
                 style={{ width: timelineDuration * PX_PER_SEC }}>
-                {ticks.map((t) => (
-                  <div
-                    key={t}
-                    className="absolute top-0 h-full border-l border-white/[0.09]"
-                    style={{ left: t * PX_PER_SEC }}>
-                    <span className="ml-1 text-[9px] text-white/35 tabular-nums">
-                      {fmtTime(t)}
-                    </span>
-                  </div>
-                ))}
+                {ticks.map((t, i) => {
+                  // The final label sits left of its line so it does not
+                  // overflow past the end of the timeline
+                  const isLast = i === ticks.length - 1;
+                  return (
+                    <div
+                      key={t}
+                      className="absolute top-0 h-full border-l border-white/[0.09]"
+                      style={{ left: t * PX_PER_SEC }}>
+                      <span
+                        className={`absolute top-0 text-[9px] text-white/35 tabular-nums ${
+                          isLast ? "right-full pr-1 text-right" : "left-1"
+                        }`}>
+                        {fmtTime(t)}
+                      </span>
+                    </div>
+                  );
+                })}
                 {/* Playhead */}
                 <div
                   className="pointer-events-none absolute top-0 h-full w-[2px] bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]"
