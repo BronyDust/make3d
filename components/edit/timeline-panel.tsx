@@ -95,10 +95,10 @@ function KeyframeDiamond({
         onDelete();
       }}
       title={`${fmtTime(kf.time)} — ${kf.value.toFixed(2)} (drag to move, double-click to delete)`}
-      className={`absolute top-1/2 h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rotate-45 cursor-grab transition-colors ${
+      className={`absolute top-1/2 h-[11px] w-[11px] -translate-x-1/2 -translate-y-1/2 rotate-45 cursor-grab border transition-colors ${
         selected
-          ? "bg-white shadow-[0_0_10px_rgba(255,255,255,0.8)]"
-          : "bg-white/70 hover:bg-white"
+          ? "border-white bg-white shadow-[0_0_10px_rgba(255,255,255,0.8)]"
+          : "border-white/70 bg-transparent hover:bg-white/30"
       }`}
       style={{ left: kf.time * PX_PER_SEC }}
     />
@@ -118,11 +118,17 @@ function TrackRow({
   const updateKeyframe = useEditorStore((s) => s.updateKeyframe);
   const removeKeyframe = useEditorStore((s) => s.removeKeyframe);
   const removeTrack = useEditorStore((s) => s.removeTrack);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedKeyframe = useEditorStore((s) => s.selectedKeyframe);
+  const selectKeyframe = useEditorStore((s) => s.selectKeyframe);
 
   if (!track) return null;
   const param = getAnimatableParam(paramId);
-  const selected = track.keyframes.find((k) => k.id === selectedId);
+  const selected =
+    selectedKeyframe?.paramId === paramId
+      ? track.keyframes.find((k) => k.id === selectedKeyframe.keyframeId)
+      : undefined;
+  const isSelected = (id: string) =>
+    selectedKeyframe?.paramId === paramId && selectedKeyframe.keyframeId === id;
   const decimals = param && param.step < 1 ? 2 : 0;
   // Keyframes store store-units (radians for angles); display UI units
   const displayValue = (v: number) =>
@@ -151,13 +157,10 @@ function TrackRow({
             key={kf.id}
             kf={kf}
             duration={duration}
-            selected={kf.id === selectedId}
-            onSelect={() => setSelectedId(kf.id)}
+            selected={isSelected(kf.id)}
+            onSelect={() => selectKeyframe({ paramId, keyframeId: kf.id })}
             onMove={(time) => updateKeyframe(paramId, kf.id, { time })}
-            onDelete={() => {
-              removeKeyframe(paramId, kf.id);
-              setSelectedId(null);
-            }}
+            onDelete={() => removeKeyframe(paramId, kf.id)}
           />
         ))}
       </div>
@@ -187,6 +190,28 @@ export function TimelinePanel() {
   const [durationDraft, setDurationDraft] = useState("");
   const rulerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Backspace/Delete removes the selected keyframe (ignored while typing
+  // in an input/textarea or inside the contentEditable)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Backspace" && e.key !== "Delete") return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      )
+        return;
+      const sel = useEditorStore.getState().selectedKeyframe;
+      if (!sel) return;
+      e.preventDefault();
+      useEditorStore.getState().removeKeyframe(sel.paramId, sel.keyframeId);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   // Vertical wheel scrolls the timeline horizontally (browsers only do this
   // natively with Shift, since the container is overflow-x). The listener

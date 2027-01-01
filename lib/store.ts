@@ -72,6 +72,8 @@ interface EditorState {
   timelineTime: number;
   isTimelinePlaying: boolean;
   tracks: Track[];
+  // Currently selected keyframe on the timeline (Backspace/Delete removes it)
+  selectedKeyframe: { paramId: string; keyframeId: string } | null;
 
   // WebM Export (lib/webm-exporter.ts)
   videoExportStatus: "idle" | "rendering" | "complete" | "error";
@@ -204,6 +206,9 @@ interface EditorState {
     keyframeId: string,
     patch: Partial<Pick<Keyframe, "time" | "value">>,
   ) => void;
+  selectKeyframe: (
+    selection: { paramId: string; keyframeId: string } | null,
+  ) => void;
   removeKeyframe: (paramId: string, keyframeId: string) => void;
   removeTrack: (paramId: string) => void;
   clearTimeline: () => void;
@@ -326,6 +331,7 @@ export const useEditorStore = create<EditorState>((set) => ({
   timelineTime: 0,
   isTimelinePlaying: false,
   tracks: [],
+  selectedKeyframe: null,
 
   videoExportStatus: "idle",
   videoExportProgress: 0,
@@ -474,8 +480,14 @@ export const useEditorStore = create<EditorState>((set) => ({
           : t,
       ),
     })),
+  selectKeyframe: (selection) => set({ selectedKeyframe: selection }),
   removeKeyframe: (paramId, keyframeId) =>
     set((state) => ({
+      selectedKeyframe:
+        state.selectedKeyframe?.paramId === paramId &&
+        state.selectedKeyframe.keyframeId === keyframeId
+          ? null
+          : state.selectedKeyframe,
       tracks: state.tracks
         .map((t) =>
           t.paramId === paramId
@@ -682,6 +694,7 @@ export const useEditorStore = create<EditorState>((set) => ({
       timelineTime: 0,
       isTimelinePlaying: false,
       tracks: [],
+      selectedKeyframe: null,
 
       videoExportStatus: "idle",
       videoExportProgress: 0,
