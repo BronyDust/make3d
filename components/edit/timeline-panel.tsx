@@ -226,11 +226,13 @@ export function TimelinePanel() {
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const overLabels = e.clientX <= left.getBoundingClientRect().right;
-      if (overLabels || e.deltaX === 0) {
-        // vertical: keep both columns in sync
+      if (overLabels) {
+        // over the parameter list: vertical, both columns in sync
         left.scrollTop += e.deltaY;
         right.scrollTop = left.scrollTop;
       } else {
+        // over the keyframe area: horizontal (deltaY from a wheel, deltaX
+        // from a trackpad's horizontal swipe)
         right.scrollLeft += e.deltaX !== 0 ? e.deltaX : e.deltaY;
       }
     };
