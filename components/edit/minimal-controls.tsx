@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useEditorStore } from "@/lib/store";
+import { getAnimatableParam } from "@/lib/animatable-params";
 import { MATERIAL_PRESETS, ENVIRONMENT_PRESETS } from "@/lib/constants";
 import { ChevronDown } from "lucide-react";
 
@@ -150,10 +151,17 @@ function SliderRow({
   const addKeyframe = useEditorStore((s) => s.addKeyframe);
   const removeKeyframe = useEditorStore((s) => s.removeKeyframe);
 
+  // `value` (and the slider) may be in display units (degrees) while the
+  // store keeps radians — keyframes must always store STORE units
+  const toStore = (v: number) => {
+    const conv = paramId ? getAnimatableParam(paramId)?.toStore : undefined;
+    return conv ? conv(v) : v;
+  };
+
   const applyValue = (v: number) => {
     const clamped = Math.min(max, Math.max(min, v));
     if (paramId && track) {
-      addKeyframe(paramId, timelineTime, clamped);
+      addKeyframe(paramId, timelineTime, toStore(clamped));
     }
     onChange(clamped);
   };
@@ -161,7 +169,7 @@ function SliderRow({
   const handleKeyframeToggle = () => {
     if (!paramId) return;
     if (!track) {
-      addKeyframe(paramId, timelineTime, value);
+      addKeyframe(paramId, timelineTime, toStore(value));
       return;
     }
     const atPlayhead = track.keyframes.find(

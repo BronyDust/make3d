@@ -1,10 +1,6 @@
 import { useEditorStore } from "@/lib/store";
 import { sampleAllTracks } from "@/lib/keyframes";
 
-// Registry of numeric scene parameters that can be keyframed on the timeline.
-// Each entry wires a timeline paramId to the zustand store getter/setter so
-// sampled values flow through the exact same path the sliders use.
-
 export interface AnimatableParam {
   id: string;
   label: string;
@@ -14,7 +10,14 @@ export interface AnimatableParam {
   step: number;
   get: () => number;
   set: (v: number) => void;
+  // UI sliders may display a different unit than the store (angles are
+  // stored in radians but shown in degrees); keyframes must always be
+  // written in STORE units, so the conversion lives in the registry
+  toStore?: (v: number) => number;
+  fromStore?: (v: number) => number;
 }
+
+const DEG = 180 / Math.PI;
 
 const param = (
   id: string,
@@ -24,6 +27,7 @@ const param = (
   max: number,
   step: number,
   key: keyof ReturnType<typeof useEditorStore.getState>,
+  angle = false,
 ): AnimatableParam => ({
   id,
   label,
@@ -36,6 +40,10 @@ const param = (
     (useEditorStore.setState as (partial: Record<string, number>) => void)({
       [key]: v,
     }),
+  // Angle params are stored in radians but displayed in degrees
+  ...(angle
+    ? { toStore: (v: number) => v / DEG, fromStore: (v: number) => v * DEG }
+    : {}),
 });
 
 export const ANIMATABLE_PARAMS: AnimatableParam[] = [
@@ -48,6 +56,7 @@ export const ANIMATABLE_PARAMS: AnimatableParam[] = [
     Math.PI,
     0.01,
     "modelRotationX",
+    true,
   ),
   param(
     "modelRotationY",
@@ -57,6 +66,7 @@ export const ANIMATABLE_PARAMS: AnimatableParam[] = [
     Math.PI,
     0.01,
     "modelRotationY",
+    true,
   ),
   param(
     "modelRotationZ",
@@ -66,6 +76,7 @@ export const ANIMATABLE_PARAMS: AnimatableParam[] = [
     Math.PI,
     0.01,
     "modelRotationZ",
+    true,
   ),
   // Transform — position offset
   param(
@@ -105,6 +116,7 @@ export const ANIMATABLE_PARAMS: AnimatableParam[] = [
     Math.PI,
     0.01,
     "cameraAzimuth",
+    true,
   ),
   param(
     "cameraPolar",
@@ -114,6 +126,7 @@ export const ANIMATABLE_PARAMS: AnimatableParam[] = [
     Math.PI,
     0.01,
     "cameraPolar",
+    true,
   ),
   param(
     "cameraDistance",

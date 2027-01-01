@@ -4,7 +4,13 @@
 // duration (5s–5min), a scrubable playhead and one row per animated track
 // with draggable keyframe diamonds.
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   Play,
@@ -118,6 +124,9 @@ function TrackRow({
   const param = getAnimatableParam(paramId);
   const selected = track.keyframes.find((k) => k.id === selectedId);
   const decimals = param && param.step < 1 ? 2 : 0;
+  // Keyframes store store-units (radians for angles); display UI units
+  const displayValue = (v: number) =>
+    param?.fromStore ? param.fromStore(v) : v;
 
   return (
     <div className="flex h-8 items-center border-t border-white/[0.05]">
@@ -154,7 +163,7 @@ function TrackRow({
       </div>
       <div className="shrink-0 pr-3 text-right text-[11px] text-white/50 tabular-nums">
         {selected
-          ? `↕ ${selected.value.toFixed(decimals)}`
+          ? `↕ ${displayValue(selected.value).toFixed(decimals)}`
           : `${track.keyframes.length} kf`}
       </div>
     </div>
