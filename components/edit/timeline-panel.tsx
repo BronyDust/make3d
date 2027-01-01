@@ -411,11 +411,13 @@ export function TimelinePanel() {
         <div
           ref={zoneRef}
           className="flex h-[300px] border-t border-white/[0.07]">
-          {/* Left pane: parameter labels — same blurred glass as the rest
-              of the panel; keyframes never render under it because the
-              panes are separate, not sticky overlays */}
+          {/* Left pane: parameter labels — no background of its own: the
+              panel root already paints the blurred glass across the whole
+              section (a second translucent layer here would double-darken),
+              and keyframes never render under it because the panes are
+              separate siblings, not sticky overlays */}
           <div
-            className="flex shrink-0 flex-col border-r border-white/[0.07] bg-black/60 backdrop-blur-xl"
+            className="flex shrink-0 flex-col border-r border-white/[0.07]"
             style={{ width: LABEL_W }}>
             <div className="flex h-7 shrink-0 items-center border-b border-white/[0.07]">
               <span className="pl-3 text-[9px] tracking-[0.08em] text-white/25">
