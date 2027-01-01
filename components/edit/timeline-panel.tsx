@@ -105,6 +105,26 @@ function KeyframeDiamond({
   );
 }
 
+// Left column: sticky parameter label (scrolls vertically on its own pane)
+function TrackLabel({ paramId }: { paramId: string }) {
+  const removeTrack = useEditorStore((s) => s.removeTrack);
+  const param = getAnimatableParam(paramId);
+  return (
+    <div className="flex h-8 items-center gap-1 border-t border-white/[0.05] pl-3">
+      <span className="truncate text-[11px] tracking-[0.04em] text-white/50">
+        {param?.label ?? paramId}
+      </span>
+      <button
+        onClick={() => removeTrack(paramId)}
+        title="Remove track"
+        className="text-white/30 transition-colors hover:text-white/70">
+        <Trash2 size={11} />
+      </button>
+    </div>
+  );
+}
+
+// Right column: the keyframe lane for one track
 function TrackRow({
   paramId,
   duration,
@@ -117,58 +137,28 @@ function TrackRow({
   );
   const updateKeyframe = useEditorStore((s) => s.updateKeyframe);
   const removeKeyframe = useEditorStore((s) => s.removeKeyframe);
-  const removeTrack = useEditorStore((s) => s.removeTrack);
   const selectedKeyframe = useEditorStore((s) => s.selectedKeyframe);
   const selectKeyframe = useEditorStore((s) => s.selectKeyframe);
 
   if (!track) return null;
-  const param = getAnimatableParam(paramId);
-  const selected =
-    selectedKeyframe?.paramId === paramId
-      ? track.keyframes.find((k) => k.id === selectedKeyframe.keyframeId)
-      : undefined;
   const isSelected = (id: string) =>
     selectedKeyframe?.paramId === paramId && selectedKeyframe.keyframeId === id;
-  const decimals = param && param.step < 1 ? 2 : 0;
-  // Keyframes store store-units (radians for angles); display UI units
-  const displayValue = (v: number) =>
-    param?.fromStore ? param.fromStore(v) : v;
 
   return (
-    <div className="flex h-8 items-center border-t border-white/[0.05]">
-      <div
-        className="sticky left-0 z-10 flex shrink-0 items-center gap-1 bg-[#0a0a0c] pl-3"
-        style={{ width: LABEL_W }}>
-        <span className="truncate text-[11px] tracking-[0.04em] text-white/50">
-          {param?.label ?? paramId}
-        </span>
-        <button
-          onClick={() => removeTrack(paramId)}
-          title="Remove track"
-          className="text-white/30 transition-colors hover:text-white/70">
-          <Trash2 size={11} />
-        </button>
-      </div>
-      <div
-        className="relative h-full shrink-0"
-        style={{ width: duration * PX_PER_SEC }}>
-        {track.keyframes.map((kf) => (
-          <KeyframeDiamond
-            key={kf.id}
-            kf={kf}
-            duration={duration}
-            selected={isSelected(kf.id)}
-            onSelect={() => selectKeyframe({ paramId, keyframeId: kf.id })}
-            onMove={(time) => updateKeyframe(paramId, kf.id, { time })}
-            onDelete={() => removeKeyframe(paramId, kf.id)}
-          />
-        ))}
-      </div>
-      <div className="shrink-0 pr-3 text-right text-[11px] text-white/50 tabular-nums">
-        {selected
-          ? `↕ ${displayValue(selected.value).toFixed(decimals)}`
-          : `${track.keyframes.length} kf`}
-      </div>
+    <div
+      className="relative h-8 border-t border-white/[0.05]"
+      style={{ width: duration * PX_PER_SEC }}>
+      {track.keyframes.map((kf) => (
+        <KeyframeDiamond
+          key={kf.id}
+          kf={kf}
+          duration={duration}
+          selected={isSelected(kf.id)}
+          onSelect={() => selectKeyframe({ paramId, keyframeId: kf.id })}
+          onMove={(time) => updateKeyframe(paramId, kf.id, { time })}
+          onDelete={() => removeKeyframe(paramId, kf.id)}
+        />
+      ))}
     </div>
   );
 }
@@ -213,20 +203,50 @@ export function TimelinePanel() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // Vertical wheel scrolls the timeline horizontally (browsers only do this
-  // natively with Shift, since the container is overflow-x). The listener
-  // must be non-passive to allow preventDefault.
+  // Wheel routing: over the keyframe/ruler area the wheel scrolls the
+  // timeline horizontally; over the parameter list it scrolls the list
+  // vertically. Non-passive so preventDefault is allowed.
+  const zoneRef = useRef<HTMLDivElement>(null);
+  const labelsScrollRef = useRef<HTMLDivElement>(null);
+  const suppressSyncRef = useRef(false);
+
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      if (e.deltaY === 0) return;
-      e.preventDefault();
-      el.scrollLeft += e.deltaY;
+    const zone = zoneRef.current;
+    const right = scrollRef.current;
+    const left = labelsScrollRef.current;
+    if (!zone || !right || !left) return;
+    const syncV = (from: HTMLElement, to: HTMLElement | null) => {
+      if (!to || suppressSyncRef.current) return;
+      suppressSyncRef.current = true;
+      to.scrollTop = from.scrollTop;
+      requestAnimationFrame(() => {
+        suppressSyncRef.current = false;
+      });
     };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, []);
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const overLabels = e.clientX <= left.getBoundingClientRect().right;
+      if (overLabels || e.deltaX === 0) {
+        // vertical: keep both columns in sync
+        left.scrollTop += e.deltaY;
+        right.scrollTop = left.scrollTop;
+      } else {
+        right.scrollLeft += e.deltaX !== 0 ? e.deltaX : e.deltaY;
+      }
+    };
+    const onRightScroll = () =>
+      syncV(scrollRef.current!, labelsScrollRef.current);
+    const onLeftScroll = () =>
+      syncV(labelsScrollRef.current!, scrollRef.current);
+    zone.addEventListener("wheel", onWheel, { passive: false });
+    right.addEventListener("scroll", onRightScroll);
+    left.addEventListener("scroll", onLeftScroll);
+    return () => {
+      zone.removeEventListener("wheel", onWheel);
+      right.removeEventListener("scroll", onRightScroll);
+      left.removeEventListener("scroll", onLeftScroll);
+    };
+  }, [collapsed]);
 
   const scrub = useCallback(
     (clientX: number) => {
@@ -332,71 +352,90 @@ export function TimelinePanel() {
       </div>
 
       {!collapsed && (
-        // Horizontal scroll shared by the ruler and all track rows; the
-        // parameter-label columns are sticky against this container
-        <div ref={scrollRef} className="overflow-x-auto pb-2">
-          <div style={{ width: LABEL_W + timelineDuration * PX_PER_SEC }}>
-            {/* Ruler + playhead */}
-            <div className="flex border-t border-b border-white/[0.07]">
-              <div
-                className="sticky left-0 z-30 shrink-0 border-r border-white/[0.07] bg-[#0a0a0c]"
-                style={{ width: LABEL_W }}>
-                <span className="pl-3 text-[9px] tracking-[0.08em] text-white/25">
-                  TRACKS
-                </span>
-              </div>
-              <div
-                ref={rulerRef}
-                onPointerDown={startScrub}
-                // Clipped so the playhead cap cannot render left of the
-                // ruler's own edge (it would peek out beside the sticky
-                // corner when the playhead is at/near a scrolled-under time)
-                className="relative h-7 shrink-0 cursor-pointer overflow-hidden bg-white/[0.02] select-none"
-                style={{ width: timelineDuration * PX_PER_SEC }}>
-                {ticks.map((t, i) => {
-                  // The final label sits left of its line so it does not
-                  // overflow past the end of the timeline
-                  const isLast = i === ticks.length - 1;
-                  return (
-                    <div
-                      key={t}
-                      className="absolute top-0 h-full border-l border-white/[0.09]"
-                      style={{ left: t * PX_PER_SEC }}>
-                      <span
-                        className={`absolute top-0 text-[9px] text-white/35 tabular-nums ${
-                          isLast ? "right-full pr-1 text-right" : "left-1"
-                        }`}>
-                        {fmtTime(t)}
-                      </span>
-                    </div>
-                  );
-                })}
-                {/* Playhead */}
+        // Fixed-height timeline block: parameter labels scroll vertically on
+        // the left pane, the keyframe area scrolls both axes on the right;
+        // wheel direction depends on the cursor zone (see the wheel effect)
+        <div
+          ref={zoneRef}
+          className="flex h-[300px] border-t border-white/[0.07]">
+          {/* Left pane: parameter labels */}
+          <div
+            className="flex shrink-0 flex-col border-r border-white/[0.07] bg-[#0a0a0c]"
+            style={{ width: LABEL_W }}>
+            <div className="flex h-7 shrink-0 items-center border-b border-white/[0.07]">
+              <span className="pl-3 text-[9px] tracking-[0.08em] text-white/25">
+                TRACKS
+              </span>
+            </div>
+            <div
+              ref={labelsScrollRef}
+              className="min-h-0 flex-1 [scrollbar-width:none] overflow-y-auto [&::-webkit-scrollbar]:hidden">
+              {tracks.map((t) => (
+                <TrackLabel key={t.paramId} paramId={t.paramId} />
+              ))}
+            </div>
+          </div>
+
+          {/* Right pane: ruler + keyframe lanes, scrolls x and y */}
+          <div
+            ref={scrollRef}
+            className="min-w-0 flex-1 [scrollbar-width:none] overflow-auto [&::-webkit-scrollbar]:hidden">
+            <div style={{ width: timelineDuration * PX_PER_SEC }}>
+              {/* Ruler + playhead, sticky during vertical scroll */}
+              <div className="sticky top-0 z-30 border-b border-white/[0.07]">
                 <div
-                  className="pointer-events-none absolute top-0 h-full w-[2px] bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]"
-                  style={{ left: timelineTime * PX_PER_SEC }}>
-                  <div className="absolute -top-[1px] -left-[5px] h-[10px] w-[12px] rounded-b-sm bg-white" />
+                  ref={rulerRef}
+                  onPointerDown={startScrub}
+                  // Clipped so the playhead cap cannot render left of the
+                  // ruler's own edge (it would peek out beside the sticky
+                  // corner when the playhead is at/near a scrolled-under time)
+                  className="relative h-7 cursor-pointer overflow-hidden bg-white/[0.02] select-none"
+                  style={{ width: timelineDuration * PX_PER_SEC }}>
+                  {ticks.map((t, i) => {
+                    // The final label sits left of its line so it does not
+                    // overflow past the end of the timeline
+                    const isLast = i === ticks.length - 1;
+                    return (
+                      <div
+                        key={t}
+                        className="absolute top-0 h-full border-l border-white/[0.09]"
+                        style={{ left: t * PX_PER_SEC }}>
+                        <span
+                          className={`absolute top-0 text-[9px] text-white/35 tabular-nums ${
+                            isLast ? "right-full pr-1 text-right" : "left-1"
+                          }`}>
+                          {fmtTime(t)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {/* Playhead */}
+                  <div
+                    className="pointer-events-none absolute top-0 h-full w-[2px] bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]"
+                    style={{ left: timelineTime * PX_PER_SEC }}>
+                    <div className="absolute -top-[1px] -left-[5px] h-[10px] w-[12px] rounded-b-sm bg-white" />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Track rows */}
-            {tracks.length === 0 ? (
-              <div className="flex h-8 items-center text-[11px] text-white/25">
-                <span style={{ paddingLeft: LABEL_W / 3 }}>
-                  No keyframes yet — use the ◆ button next to any parameter
-                  slider to add keyframes at the playhead
-                </span>
-              </div>
-            ) : (
-              tracks.map((t) => (
-                <TrackRow
-                  key={t.paramId}
-                  paramId={t.paramId}
-                  duration={timelineDuration}
-                />
-              ))
-            )}
+              {/* Keyframe lanes */}
+              {tracks.length === 0 ? (
+                <div className="flex h-8 items-center border-t border-white/[0.05] text-[11px] text-white/25">
+                  <span className="pl-3">
+                    No keyframes yet — use the ◆ button next to any parameter
+                    slider to add keyframes at the playhead
+                  </span>
+                </div>
+              ) : (
+                tracks.map((t) => (
+                  <TrackRow
+                    key={t.paramId}
+                    paramId={t.paramId}
+                    duration={timelineDuration}
+                  />
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}
