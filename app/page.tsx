@@ -13,23 +13,7 @@ import {
   Columns2,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  GitHubIcon,
-  V0Icon,
-  VercelIcon,
-  XIcon,
-  ChatAppIcon,
-  Vecto3dIcon,
-  AsteriskIcon,
-} from "@/components/ui/icons";
-import {
-  GITHUB_SVG,
-  V0_SVG,
-  VERCEL_SVG,
-  X_SVG,
-  CHAT_APP_SVG,
-  VECTO3D_SVG,
-} from "@/components/data/raw-svgs";
+import { AsteriskIcon } from "@/components/ui/icons";
 import { sanitizeSvgForPreview, isValidSvg } from "@/lib/svg-sanitizer";
 import {
   PROJECT_FILE_EXTENSION,
@@ -57,24 +41,6 @@ const isSafari = (): boolean => {
   if (typeof window === "undefined") return false;
   const ua = window.navigator.userAgent;
   return /Safari/.test(ua) && !/Chrome/.test(ua) && !/Edge/.test(ua);
-};
-
-const exampleIcons = [
-  { name: "GitHub", component: GitHubIcon },
-  { name: "v0", component: V0Icon },
-  { name: "Vercel", component: VercelIcon },
-  { name: "X/Twitter", component: XIcon },
-  { name: "AI Chat", component: ChatAppIcon },
-  { name: "Vecto3d", component: Vecto3dIcon },
-];
-
-const iconSvgMap: Record<string, string> = {
-  GitHub: GITHUB_SVG,
-  v0: V0_SVG,
-  Vercel: VERCEL_SVG,
-  "X/Twitter": X_SVG,
-  "AI Chat": CHAT_APP_SVG,
-  Vecto3d: VECTO3D_SVG,
 };
 
 function LoadingOverlay({
@@ -220,8 +186,6 @@ export default function Home() {
   const [svgPreviewContent, setSvgPreviewContent] = useState<string | null>(
     null,
   );
-  const [selectedIcon, setSelectedIcon] = useState<string>("");
-
   const [isCompareMode, setIsCompareMode] = useState(false);
   const [dividerPos, setDividerPos] = useState(50);
 
@@ -244,7 +208,6 @@ export default function Home() {
 
   const svgData = useEditorStore((state) => state.svgData);
   const fileName = useEditorStore((state) => state.fileName);
-  const isModelLoading = useEditorStore((state) => state.isModelLoading);
   const svgProcessingError = useEditorStore(
     (state) => state.svgProcessingError,
   );
@@ -288,7 +251,6 @@ export default function Home() {
         return;
       }
       setSvgPreviewContent(sanitized);
-      setSelectedIcon("");
       loadSvg(data, name);
       toast.success("SVG PASTED");
     },
@@ -312,31 +274,12 @@ export default function Home() {
               return;
             }
             setSvgPreviewContent(sanitized);
-            setSelectedIcon("");
             loadSvg(data, file.name);
           }
         };
         reader.readAsText(file);
       } else if (file) {
         toast.error("PLEASE UPLOAD AN SVG FILE");
-      }
-    },
-    [loadSvg],
-  );
-
-  const handleIconSelect = useCallback(
-    (iconName: string) => {
-      setSelectedIcon(iconName);
-      const content = iconSvgMap[iconName];
-      if (content) {
-        const sanitized = sanitizeSvgForPreview(content);
-        if (!sanitized) {
-          toast.error("ICON PROCESSING FAILED");
-          return;
-        }
-        setSvgPreviewContent(sanitized);
-        const name = `${iconName.toLowerCase().replace(/\W+/g, "-")}.svg`;
-        loadSvg(content, name);
       }
     },
     [loadSvg],
@@ -461,7 +404,6 @@ export default function Home() {
   const handleReset = () => {
     resetEditor();
     setSvgPreviewContent(null);
-    setSelectedIcon("");
     setIsCompareMode(false);
     setDividerPos(50);
     toast.success("RESET COMPLETE");
@@ -522,7 +464,7 @@ export default function Home() {
 
   return (
     <main
-      className="flex h-[100dvh] w-full flex-col font-mono text-[14px] tracking-wide text-white uppercase md:flex-row"
+      className="flex h-dvh w-full flex-col font-mono text-[14px] tracking-wide text-white uppercase md:flex-row"
       style={{ background: "#0d0d0f" }}>
       <EditManagers />
 
@@ -673,7 +615,7 @@ export default function Home() {
             )}
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="ml-1 flex items-center gap-2 px-3 py-1.5 text-[11px] font-medium tracking-[0.1em] text-white/50 transition-all hover:text-white/80 md:hidden"
+              className="ml-1 flex items-center gap-2 px-3 py-1.5 text-[11px] font-medium tracking-widest text-white/50 transition-all hover:text-white/80 md:hidden"
               style={{
                 border: "1px solid rgba(255,255,255,0.12)",
                 borderRadius: "3px",
@@ -914,7 +856,7 @@ export default function Home() {
 
       {/* GLASS CONTROLS PANEL — desktop flex sibling */}
       <div
-        className="hidden w-[272px] flex-col md:flex"
+        className="hidden w-68 flex-col md:flex"
         style={{
           background:
             "linear-gradient(160deg, rgba(20,20,26,0.99) 0%, rgba(16,16,22,0.99) 60%, rgba(13,13,18,1) 100%)",
@@ -969,7 +911,7 @@ export default function Home() {
             </span>
           </div>
           <span
-            className="max-w-[110px] truncate text-[11px] tracking-wide"
+            className="max-w-27.5 truncate text-[11px] tracking-wide"
             style={{ color: "rgba(255,255,255,0.28)" }}>
             {fileName || "-"}
           </span>
