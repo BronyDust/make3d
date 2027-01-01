@@ -12,6 +12,8 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
+  Settings,
+  X,
 } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 import {
@@ -162,6 +164,8 @@ export function TimelinePanel() {
   const clearTimeline = useEditorStore((s) => s.clearTimeline);
 
   const [collapsed, setCollapsed] = useState(false);
+  const [durationOpen, setDurationOpen] = useState(false);
+  const [durationDraft, setDurationDraft] = useState("");
   const rulerRef = useRef<HTMLDivElement>(null);
 
   const scrub = useCallback(
@@ -202,6 +206,12 @@ export function TimelinePanel() {
 
   const playheadPct = (timelineTime / timelineDuration) * 100;
 
+  const saveDuration = () => {
+    const parsed = parseInt(durationDraft, 10);
+    if (!Number.isNaN(parsed)) setTimelineDuration(parsed);
+    setDurationOpen(false);
+  };
+
   return (
     <div className="border-t border-white/[0.08] bg-black/60 backdrop-blur-xl">
       {/* Transport bar */}
@@ -238,23 +248,18 @@ export function TimelinePanel() {
               {fmtTime(timelineTime)} / {fmtTime(timelineDuration)}
             </span>
 
-            <label className="flex items-center gap-2 text-[11px] tracking-[0.06em] text-white/40">
-              DURATION
-              <input
-                type="range"
-                min={TIMELINE_MIN_DURATION}
-                max={TIMELINE_MAX_DURATION}
-                step={1}
-                value={timelineDuration}
-                onChange={(e) =>
-                  setTimelineDuration(parseFloat(e.target.value))
-                }
-                className="h-[3px] w-36 cursor-pointer appearance-none rounded-full bg-white/[0.12] [&::-webkit-slider-thumb]:h-[12px] [&::-webkit-slider-thumb]:w-[12px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white"
-              />
-              <span className="w-12 text-white/60 tabular-nums">
+            <button
+              onClick={() => {
+                setDurationDraft(String(timelineDuration));
+                setDurationOpen(true);
+              }}
+              className="flex h-7 items-center gap-1.5 rounded-full bg-white/[0.08] px-2.5 text-white/80 transition-all hover:bg-white/[0.16] hover:text-white"
+              title="Timeline duration">
+              <Settings size={13} />
+              <span className="text-[11px] tabular-nums">
                 {timelineDuration}s
               </span>
-            </label>
+            </button>
 
             {tracks.length > 0 && (
               <button
@@ -310,6 +315,55 @@ export function TimelinePanel() {
               />
             ))
           )}
+        </div>
+      )}
+
+      {/* Duration settings modal */}
+      {durationOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div
+            className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+            onClick={() => setDurationOpen(false)}
+          />
+          <div className="relative z-10 w-full max-w-xs border border-white/[0.1] bg-black p-4 uppercase">
+            <div className="flex items-center justify-between">
+              <span className="text-[13px] font-medium tracking-[0.08em] text-white">
+                TIMELINE DURATION
+              </span>
+              <button
+                onClick={() => setDurationOpen(false)}
+                className="text-white/40 transition-colors hover:text-white">
+                <X size={14} />
+              </button>
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <input
+                type="number"
+                min={TIMELINE_MIN_DURATION}
+                max={TIMELINE_MAX_DURATION}
+                step={1}
+                value={durationDraft}
+                onChange={(e) => setDurationDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") saveDuration();
+                  if (e.key === "Escape") setDurationOpen(false);
+                }}
+                autoFocus
+                className="w-full border border-white/[0.15] bg-white/[0.06] px-2 py-2 text-[13px] text-white tabular-nums outline-none focus:border-white/40"
+              />
+              <span className="text-[12px] tracking-[0.06em] text-white/40">
+                SEC
+              </span>
+            </div>
+            <p className="mt-2 text-[10px] text-white/30 normal-case">
+              {TIMELINE_MIN_DURATION}–{TIMELINE_MAX_DURATION} seconds
+            </p>
+            <button
+              onClick={saveDuration}
+              className="mt-4 w-full border border-white bg-white py-2 text-[12px] font-medium tracking-[0.08em] text-black transition-colors hover:bg-neutral-200">
+              SAVE
+            </button>
+          </div>
         </div>
       )}
     </div>
