@@ -305,7 +305,7 @@ export function TimelinePanel() {
             {/* Ruler + playhead */}
             <div className="flex border-t border-b border-white/[0.07]">
               <div
-                className="sticky left-0 z-20 shrink-0 border-r border-white/[0.07] bg-[#0a0a0c]"
+                className="sticky left-0 z-30 shrink-0 border-r border-white/[0.07] bg-[#0a0a0c]"
                 style={{ width: LABEL_W }}>
                 <span className="pl-3 text-[9px] tracking-[0.08em] text-white/25">
                   TRACKS
@@ -314,7 +314,10 @@ export function TimelinePanel() {
               <div
                 ref={rulerRef}
                 onPointerDown={startScrub}
-                className="relative h-7 shrink-0 cursor-pointer bg-white/[0.02] select-none"
+                // Clipped so the playhead cap cannot render left of the
+                // ruler's own edge (it would peek out beside the sticky
+                // corner when the playhead is at/near a scrolled-under time)
+                className="relative h-7 shrink-0 cursor-pointer overflow-hidden bg-white/[0.02] select-none"
                 style={{ width: timelineDuration * PX_PER_SEC }}>
                 {ticks.map((t, i) => {
                   // The final label sits left of its line so it does not
