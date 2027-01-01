@@ -342,7 +342,7 @@ export function TimelinePanel() {
   };
 
   return (
-    <div className="border-t border-white/[0.08] bg-black/60 backdrop-blur-xl">
+    <div className="border-t border-white/[0.08] bg-black/85 backdrop-blur-xl">
       {/* Transport bar */}
       <div className="flex items-center gap-3 px-3 py-2">
         <button
