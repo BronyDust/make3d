@@ -182,18 +182,28 @@ export const patchShadowChunk = (
     const tapCount = Math.max(5, samples | 0);
     const out = [
       // planar (PCF/PCF_SOFT branches): widen the vogel disk radius
-      ["vec2 radius = shadowRadius * texelSize;",
-       `vec2 radius = shadowRadius * texelSize * float(${radiusScale});`],
+      [
+        "vec2 radius = shadowRadius * texelSize;",
+        `vec2 radius = shadowRadius * texelSize * float(${radiusScale});`,
+      ],
       // point (samplerCubeShadow): widen the direction-space offsets
-      ["float texelSize = shadowRadius / shadowMapSize.x;",
-       `float texelSize = shadowRadius / shadowMapSize.x * float(${radiusScale});`],
+      [
+        "float texelSize = shadowRadius / shadowMapSize.x;",
+        `float texelSize = shadowRadius / shadowMapSize.x * float(${radiusScale});`,
+      ],
       // point: raise the tap count from the built-in 5
-      ["for ( int i = 0; i < 5; i ++ ) {",
-       `for ( int i = 0; i < ${tapCount}; i ++ ) {`],
-      ["vogelDiskSample( i, 5, phi )",
-       `vogelDiskSample( i, ${tapCount}, phi )`],
-      ["shadow *= 0.2;",
-       `shadow *= ${tapCount > 0 ? (1 / tapCount).toFixed(4) : "0.2"};`],
+      [
+        "for ( int i = 0; i < 5; i ++ ) {",
+        `for ( int i = 0; i < ${tapCount}; i ++ ) {`,
+      ],
+      [
+        "vogelDiskSample( i, 5, phi )",
+        `vogelDiskSample( i, ${tapCount}, phi )`,
+      ],
+      [
+        "shadow *= 0.2;",
+        `shadow *= ${tapCount > 0 ? (1 / tapCount).toFixed(4) : "0.2"};`,
+      ],
     ] as const;
     let scaled = chunk;
     for (const [from, to] of out) {
