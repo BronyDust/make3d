@@ -21,6 +21,7 @@ import {
   TIMELINE_MAX_DURATION,
   TIMELINE_MIN_DURATION,
   clampTimelineDuration,
+  quantizeTimelineTime,
   type Keyframe,
 } from "@/lib/keyframes";
 import { getAnimatableParam } from "@/lib/animatable-params";
@@ -66,7 +67,7 @@ function KeyframeDiamond({
         duration,
         Math.max(0, ((ev.clientX - rect.left) / rect.width) * duration),
       );
-      onMove(Math.round(t * 100) / 100);
+      onMove(quantizeTimelineTime(t));
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
@@ -178,7 +179,7 @@ export function TimelinePanel() {
         ((clientX - rect.left) / rect.width) *
         clampTimelineDuration(timelineDuration);
       setTimelineTime(
-        Math.round(Math.min(timelineDuration, Math.max(0, t)) * 100) / 100,
+        quantizeTimelineTime(Math.min(timelineDuration, Math.max(0, t))),
       );
     },
     [timelineDuration, setTimelineTime],

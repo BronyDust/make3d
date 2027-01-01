@@ -22,7 +22,7 @@ import {
 } from "@/lib/light-diffusion";
 import { memoryManager } from "@/lib/memory-manager";
 import { acquirePcssShadow } from "@/lib/shadow-pcss";
-import { clampTimelineDuration } from "@/lib/keyframes";
+import { clampTimelineDuration, quantizeTimelineTime } from "@/lib/keyframes";
 import { applySampledValues } from "@/lib/animatable-params";
 import { exportRenderBridge } from "@/lib/webm-exporter";
 
@@ -315,7 +315,8 @@ export function TimelineController() {
     if (!isTimelinePlaying) return;
     const store = useEditorStore.getState();
     const duration = clampTimelineDuration(store.timelineDuration);
-    let next = playheadTimeRef.current + delta;
+    // The playhead moves in 10 ms steps (quantized like manual scrubbing)
+    let next = quantizeTimelineTime(playheadTimeRef.current + delta);
     if (next >= duration) next = 0; // loop
     playheadTimeRef.current = next;
     store.setTimelineTime(next);
