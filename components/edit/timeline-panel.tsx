@@ -5,6 +5,7 @@
 // with draggable keyframe diamonds.
 
 import React, { useCallback, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Play,
   Pause,
@@ -318,54 +319,58 @@ export function TimelinePanel() {
         </div>
       )}
 
-      {/* Duration settings modal */}
-      {durationOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-            onClick={() => setDurationOpen(false)}
-          />
-          <div className="relative z-10 w-full max-w-xs border border-white/[0.1] bg-black p-4 uppercase">
-            <div className="flex items-center justify-between">
-              <span className="text-[13px] font-medium tracking-[0.08em] text-white">
-                TIMELINE DURATION
-              </span>
+      {/* Duration settings modal — portaled to body: the panel's
+          backdrop-filter makes it the containing block for position:fixed,
+          which would pin the modal to the panel instead of the viewport */}
+      {durationOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center">
+            <div
+              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              onClick={() => setDurationOpen(false)}
+            />
+            <div className="relative z-10 w-full max-w-xs border border-white/[0.1] bg-black p-4 uppercase">
+              <div className="flex items-center justify-between">
+                <span className="text-[13px] font-medium tracking-[0.08em] text-white">
+                  TIMELINE DURATION
+                </span>
+                <button
+                  onClick={() => setDurationOpen(false)}
+                  className="text-white/40 transition-colors hover:text-white">
+                  <X size={14} />
+                </button>
+              </div>
+              <div className="mt-4 flex items-center gap-2">
+                <input
+                  type="number"
+                  min={TIMELINE_MIN_DURATION}
+                  max={TIMELINE_MAX_DURATION}
+                  step={1}
+                  value={durationDraft}
+                  onChange={(e) => setDurationDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") saveDuration();
+                    if (e.key === "Escape") setDurationOpen(false);
+                  }}
+                  autoFocus
+                  className="w-full border border-white/[0.15] bg-white/[0.06] px-2 py-2 text-[13px] text-white tabular-nums outline-none focus:border-white/40"
+                />
+                <span className="text-[12px] tracking-[0.06em] text-white/40">
+                  SEC
+                </span>
+              </div>
+              <p className="mt-2 text-[10px] text-white/30 normal-case">
+                {TIMELINE_MIN_DURATION}–{TIMELINE_MAX_DURATION} seconds
+              </p>
               <button
-                onClick={() => setDurationOpen(false)}
-                className="text-white/40 transition-colors hover:text-white">
-                <X size={14} />
+                onClick={saveDuration}
+                className="mt-4 w-full border border-white bg-white py-2 text-[12px] font-medium tracking-[0.08em] text-black transition-colors hover:bg-neutral-200">
+                SAVE
               </button>
             </div>
-            <div className="mt-4 flex items-center gap-2">
-              <input
-                type="number"
-                min={TIMELINE_MIN_DURATION}
-                max={TIMELINE_MAX_DURATION}
-                step={1}
-                value={durationDraft}
-                onChange={(e) => setDurationDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") saveDuration();
-                  if (e.key === "Escape") setDurationOpen(false);
-                }}
-                autoFocus
-                className="w-full border border-white/[0.15] bg-white/[0.06] px-2 py-2 text-[13px] text-white tabular-nums outline-none focus:border-white/40"
-              />
-              <span className="text-[12px] tracking-[0.06em] text-white/40">
-                SEC
-              </span>
-            </div>
-            <p className="mt-2 text-[10px] text-white/30 normal-case">
-              {TIMELINE_MIN_DURATION}–{TIMELINE_MAX_DURATION} seconds
-            </p>
-            <button
-              onClick={saveDuration}
-              className="mt-4 w-full border border-white bg-white py-2 text-[12px] font-medium tracking-[0.08em] text-black transition-colors hover:bg-neutral-200">
-              SAVE
-            </button>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
