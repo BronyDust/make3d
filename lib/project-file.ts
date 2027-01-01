@@ -1,11 +1,12 @@
 // Project file serialization (lib uses kiwi-schema — evanw's compact binary
-// format). A .vecto3d file holds everything needed to restore the scene:
+// format). A .kch file holds everything needed to restore the scene:
 // the uploaded SVG, every editor setting, and the keyframe timeline.
 //
 // Efficiency notes:
-// - Kiwi never writes a field whose value equals its type's zero value, so
-//   numerics are stored as deltas from the store's initial value (0 → omitted)
-//   and booleans that default to true are stored inverted.
+// - Numerics are stored as deltas from the store's initial value (0 → omitted)
+//   and booleans that default to true are stored inverted; pruneZeroFields
+//   drops these zero-valued keys before encoding (kiwi only omits absent
+//   keys, not zero-valued ones).
 // - Colors are packed into a uint32 (0xRRGGBB) and XORed with their default,
 //   so unchanged colors collapse to zero and disappear.
 // - Preset-name strings are written as "" when they match the default, which
@@ -115,8 +116,10 @@ message Track {
 `),
 );
 
-export const PROJECT_FILE_EXTENSION = ".vecto3d";
-const VERSION = 1;
+export const PROJECT_FILE_EXTENSION = ".kch";
+/** Integer format version written into every file; bump when the schema changes. */
+export const PROJECT_FORMAT_VERSION = 1;
+const VERSION = PROJECT_FORMAT_VERSION;
 
 // Store initial values that deltas/inversions are computed against. Kept in
 // sync with the initial state in lib/store.ts.
@@ -321,6 +324,10 @@ export type ProjectPatches = Partial<{
 /** Decode a saved project into store patches (excluding transient state). */
 export function decodeProject(bytes: Uint8Array): ProjectPatches {
   const doc = SCHEMA.decodeProjectFile(bytes);
+  const version = doc.version ?? 0;
+  if (version !== PROJECT_FORMAT_VERSION) {
+    throw new Error(`Unsupported project file version: ${version}`);
+  }
   const m = doc.model ?? ({} as Partial<ModelDoc>);
   const t = doc.timeline ?? ({} as Partial<TimelineDoc>);
   const d = DEFAULTS;
@@ -539,9 +546,8 @@ export async function openProjectFile(file: File): Promise<ProjectPatches> {
   return decodeProject(bytes);
 }
 
-/** Decode a project file and restore it into the editor store. */
-export async function restoreProjectFile(file: File): Promise<void> {
-  const patches = await openProjectFile(file);
+/** Apply decoded patches on top of a clean editor. */
+export function applyProjectPatches(patches: ProjectPatches): void {
   // Restore on top of a clean editor so fields not present in older files
   // fall back to defaults
   useEditorStore.getState().resetEditor();
@@ -551,4 +557,9 @@ export async function restoreProjectFile(file: File): Promise<void> {
     isTimelinePlaying: false,
     selectedKeyframe: null,
   });
+}
+
+/** Decode a project file and restore it into the editor store. */
+export async function restoreProjectFile(file: File): Promise<void> {
+  applyProjectPatches(await openProjectFile(file));
 }

@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns2,
+  LoaderCircle,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AsteriskIcon } from "@/components/ui/icons";
@@ -20,6 +21,13 @@ import {
   restoreProjectFile,
   saveProjectFile,
 } from "@/lib/project-file";
+import {
+  clearAutosave,
+  flushAutosave,
+  restoreAutosave,
+  scheduleAutosave,
+  useAutosaveStore,
+} from "@/lib/autosave";
 
 import { useEditorStore } from "@/lib/store";
 import {
@@ -211,6 +219,7 @@ export default function Home() {
   const svgProcessingError = useEditorStore(
     (state) => state.svgProcessingError,
   );
+  const isAutosaving = useAutosaveStore((state) => state.isSaving);
   const isFullscreen = useEditorStore((state) => state.isFullscreen);
   const setIsFullscreen = useEditorStore((state) => state.setIsFullscreen);
   const resetEditor = useEditorStore((state) => state.resetEditor);
@@ -377,6 +386,32 @@ export default function Home() {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, [setIsFullscreen]);
 
+  // Restore the last autosaved session once on mount (before any upload)
+  useEffect(() => {
+    void restoreAutosave().then((restored) => {
+      if (restored) toast.success("PREVIOUS SESSION RESTORED");
+    });
+  }, []);
+
+  // Autosave: the change that creates/imports the project re-arms the 5s
+  // debounce too (schedule on attach), and an unload flushes the pending one
+  useEffect(() => {
+    if (!svgData) return;
+    scheduleAutosave();
+    const unsubscribe = useEditorStore.subscribe(scheduleAutosave);
+    const handleUnload = () => flushAutosave();
+    window.addEventListener("pagehide", handleUnload);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    function handleVisibilityChange() {
+      if (document.visibilityState === "hidden") flushAutosave();
+    }
+    return () => {
+      unsubscribe();
+      window.removeEventListener("pagehide", handleUnload);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [svgData]);
+
   // Show loading overlay whenever a new SVG arrives
   useEffect(() => {
     if (svgData && svgData !== prevSvgRef.current) {
@@ -406,6 +441,7 @@ export default function Home() {
     setSvgPreviewContent(null);
     setIsCompareMode(false);
     setDividerPos(50);
+    void clearAutosave();
     toast.success("RESET COMPLETE");
   };
 
@@ -526,20 +562,27 @@ export default function Home() {
                 background: "rgba(255,255,255,0.06)",
                 border: "1px solid rgba(255,255,255,0.1)",
               }}>
-              <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                <polygon
-                  points="7,1.5 12,4.25 7,7 2,4.25"
-                  fill="rgba(255,255,255,0.92)"
+              {isAutosaving ? (
+                <LoaderCircle
+                  className="h-3.25 w-3.25 animate-spin text-white/60"
+                  size={13}
                 />
-                <polygon
-                  points="7,7 12,4.25 12,9.75 7,12.5"
-                  fill="rgba(255,255,255,0.4)"
-                />
-                <polygon
-                  points="7,7 2,4.25 2,9.75 7,12.5"
-                  fill="rgba(255,255,255,0.16)"
-                />
-              </svg>
+              ) : (
+                <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                  <polygon
+                    points="7,1.5 12,4.25 7,7 2,4.25"
+                    fill="rgba(255,255,255,0.92)"
+                  />
+                  <polygon
+                    points="7,7 12,4.25 12,9.75 7,12.5"
+                    fill="rgba(255,255,255,0.4)"
+                  />
+                  <polygon
+                    points="7,7 2,4.25 2,9.75 7,12.5"
+                    fill="rgba(255,255,255,0.16)"
+                  />
+                </svg>
+              )}
             </div>
             <span className="font-sans text-[14px] tracking-tight">
               <span
