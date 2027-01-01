@@ -165,6 +165,9 @@ export const patchShadowChunk = (
   size: number,
   samples: number,
 ) => {
+  // Hard guard: injecting twice breaks GLSL compilation ("function already
+  // has a body"), so patching an already-patched chunk is a no-op
+  if (chunk.includes(PATCH_MARKER)) return chunk;
   const glsl = pcssShadowGLSL(size, samples);
   let out = chunk.replace(
     "#ifdef USE_SHADOWMAP",
@@ -217,14 +220,37 @@ export const resetShadowMaterials = (
 const PRISTINE_KEY = "__pcssPristineShadowmapChunk";
 const PATCH_MARKER = "PCSSPointShadow";
 
+// Recover a pristine chunk from one that was patched before the pristine
+// copy was saved (e.g. a hot reload reset this module's state, or a
+// duplicated module instance patched a second time): strip every injected
+// GLSL block. Each block starts at the PENUMBRA_FILTER_SIZE define and ends
+// with the tail of the injected template.
+const stripInjectedBlocks = (chunk: string) => {
+  const header =
+    "float PCSSPointShadow(sampler2D shadowMap, vec3 bd3D, float dp, float texelSizeY) {";
+  const tail = "  return shadow / float(PCSS_SAMPLES);\n}\n";
+  let out = chunk;
+  for (;;) {
+    const start = out.indexOf("#define PENUMBRA_FILTER_SIZE float(");
+    if (start < 0) break;
+    const headerIdx = out.indexOf(header, start);
+    const tailIdx = headerIdx >= 0 ? out.indexOf(tail, headerIdx) : -1;
+    if (tailIdx < 0) break; // unexpected shape — leave the chunk alone
+    out = out.slice(0, start) + out.slice(tailIdx + tail.length);
+  }
+  return out;
+};
+
 const shadowChunkState = () => {
   const store = THREE.ShaderChunk as unknown as Record<string, unknown>;
   const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
-  if (!store[PRISTINE_KEY] && !chunk.includes(PATCH_MARKER)) {
-    store[PRISTINE_KEY] = chunk;
+  if (!store[PRISTINE_KEY]) {
+    store[PRISTINE_KEY] = chunk.includes(PATCH_MARKER)
+      ? stripInjectedBlocks(chunk)
+      : chunk;
   }
   return {
-    pristine: (store[PRISTINE_KEY] as string) ?? chunk,
+    pristine: store[PRISTINE_KEY] as string,
     get appliedSize() {
       return (store.__pcssAppliedSize as number) ?? -1;
     },
