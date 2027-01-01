@@ -321,13 +321,14 @@ export function TimelineController() {
     let raw = rawTimeRef.current + delta;
     if (raw >= duration) raw = 0; // loop
     rawTimeRef.current = raw;
-    // The playhead snaps to the quantum (e.g. 10 ms); only update the store
-    // (and re-sample) when the snapped value actually changes — at a 0.1 s
-    // quantum that is roughly every 6th frame
+    // The animation itself is sampled at the RAW time — the quantum only
+    // applies to the playhead display, otherwise the scene would visibly
+    // step at the quantum instead of moving smoothly
+    applySampledValues(raw);
+    // The playhead UI snaps to the quantum; only write the store when the
+    // snapped value changes (roughly every 6th frame at a 0.1 s quantum)
     const next = quantizeTimelineTime(raw);
-    if (next === store.timelineTime) return;
-    store.setTimelineTime(next);
-    applySampled();
+    if (next !== store.timelineTime) store.setTimelineTime(next);
   });
   return null;
 }
