@@ -20,11 +20,15 @@ import { useEditorStore } from "@/lib/store";
 import {
   TIMELINE_MAX_DURATION,
   TIMELINE_MIN_DURATION,
-  clampTimelineDuration,
   quantizeTimelineTime,
   type Keyframe,
 } from "@/lib/keyframes";
 import { getAnimatableParam } from "@/lib/animatable-params";
+
+// Horizontal timeline metrics: 1 second of timeline = PX_PER_SEC pixels
+const PX_PER_SEC = 100;
+// Width of the sticky parameter-label column
+const LABEL_W = 160;
 
 const fmtTime = (t: number) => {
   const m = Math.floor(t / 60);
@@ -65,7 +69,7 @@ function KeyframeDiamond({
       const rect = parent.getBoundingClientRect();
       const t = Math.min(
         duration,
-        Math.max(0, ((ev.clientX - rect.left) / rect.width) * duration),
+        Math.max(0, (ev.clientX - rect.left) / PX_PER_SEC),
       );
       onMove(quantizeTimelineTime(t));
     };
@@ -90,7 +94,7 @@ function KeyframeDiamond({
           ? "bg-white shadow-[0_0_10px_rgba(255,255,255,0.8)]"
           : "bg-white/70 hover:bg-white"
       }`}
-      style={{ left: `${(kf.time / duration) * 100}%` }}
+      style={{ left: kf.time * PX_PER_SEC }}
     />
   );
 }
@@ -116,8 +120,10 @@ function TrackRow({
   const decimals = param && param.step < 1 ? 2 : 0;
 
   return (
-    <div className="relative flex h-8 items-center border-t border-white/[0.05]">
-      <div className="flex w-40 shrink-0 items-center gap-1 pl-3">
+    <div className="flex h-8 items-center border-t border-white/[0.05]">
+      <div
+        className="sticky left-0 z-10 flex shrink-0 items-center gap-1 bg-[#0a0a0c] pl-3"
+        style={{ width: LABEL_W }}>
         <span className="truncate text-[11px] tracking-[0.04em] text-white/50">
           {param?.label ?? paramId}
         </span>
@@ -128,7 +134,9 @@ function TrackRow({
           <Trash2 size={11} />
         </button>
       </div>
-      <div className="relative h-full flex-1">
+      <div
+        className="relative h-full shrink-0"
+        style={{ width: duration * PX_PER_SEC }}>
         {track.keyframes.map((kf) => (
           <KeyframeDiamond
             key={kf.id}
@@ -144,7 +152,7 @@ function TrackRow({
           />
         ))}
       </div>
-      <div className="w-24 shrink-0 pr-3 text-right text-[11px] text-white/50 tabular-nums">
+      <div className="shrink-0 pr-3 text-right text-[11px] text-white/50 tabular-nums">
         {selected
           ? `↕ ${selected.value.toFixed(decimals)}`
           : `${track.keyframes.length} kf`}
@@ -175,9 +183,7 @@ export function TimelinePanel() {
       const el = rulerRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      const t =
-        ((clientX - rect.left) / rect.width) *
-        clampTimelineDuration(timelineDuration);
+      const t = (clientX - rect.left) / PX_PER_SEC;
       setTimelineTime(
         quantizeTimelineTime(Math.min(timelineDuration, Math.max(0, t))),
       );
@@ -205,8 +211,6 @@ export function TimelinePanel() {
     }
     return out;
   }, [timelineDuration]);
-
-  const playheadPct = (timelineTime / timelineDuration) * 100;
 
   const saveDuration = () => {
     const parsed = parseInt(durationDraft, 10);
@@ -278,45 +282,61 @@ export function TimelinePanel() {
       </div>
 
       {!collapsed && (
-        <div className="pb-2">
-          {/* Ruler + playhead */}
-          <div
-            ref={rulerRef}
-            onPointerDown={startScrub}
-            className="relative ml-40 h-7 cursor-pointer border-t border-b border-white/[0.07] bg-white/[0.02] select-none">
-            {ticks.map((t) => (
+        // Horizontal scroll shared by the ruler and all track rows; the
+        // parameter-label columns are sticky against this container
+        <div className="overflow-x-auto pb-2">
+          <div style={{ width: LABEL_W + timelineDuration * PX_PER_SEC }}>
+            {/* Ruler + playhead */}
+            <div className="flex border-t border-b border-white/[0.07]">
               <div
-                key={t}
-                className="absolute top-0 h-full border-l border-white/[0.09]"
-                style={{ left: `${(t / timelineDuration) * 100}%` }}>
-                <span className="ml-1 text-[9px] text-white/35 tabular-nums">
-                  {fmtTime(t)}
+                className="sticky left-0 z-20 shrink-0 border-r border-white/[0.07] bg-[#0a0a0c]"
+                style={{ width: LABEL_W }}>
+                <span className="pl-3 text-[9px] tracking-[0.08em] text-white/25">
+                  TRACKS
                 </span>
               </div>
-            ))}
-            {/* Playhead */}
-            <div
-              className="pointer-events-none absolute top-0 h-full w-[2px] bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]"
-              style={{ left: `${playheadPct}%` }}>
-              <div className="absolute -top-[1px] -left-[5px] h-[10px] w-[12px] rounded-b-sm bg-white" />
+              <div
+                ref={rulerRef}
+                onPointerDown={startScrub}
+                className="relative h-7 shrink-0 cursor-pointer bg-white/[0.02] select-none"
+                style={{ width: timelineDuration * PX_PER_SEC }}>
+                {ticks.map((t) => (
+                  <div
+                    key={t}
+                    className="absolute top-0 h-full border-l border-white/[0.09]"
+                    style={{ left: t * PX_PER_SEC }}>
+                    <span className="ml-1 text-[9px] text-white/35 tabular-nums">
+                      {fmtTime(t)}
+                    </span>
+                  </div>
+                ))}
+                {/* Playhead */}
+                <div
+                  className="pointer-events-none absolute top-0 h-full w-[2px] bg-white shadow-[0_0_8px_rgba(255,255,255,0.6)]"
+                  style={{ left: timelineTime * PX_PER_SEC }}>
+                  <div className="absolute -top-[1px] -left-[5px] h-[10px] w-[12px] rounded-b-sm bg-white" />
+                </div>
+              </div>
             </div>
-          </div>
 
-          {/* Track rows */}
-          {tracks.length === 0 ? (
-            <div className="flex h-8 items-center justify-center text-[11px] text-white/25">
-              No keyframes yet — use the ◆ button next to any parameter slider
-              to add keyframes at the playhead
-            </div>
-          ) : (
-            tracks.map((t) => (
-              <TrackRow
-                key={t.paramId}
-                paramId={t.paramId}
-                duration={timelineDuration}
-              />
-            ))
-          )}
+            {/* Track rows */}
+            {tracks.length === 0 ? (
+              <div className="flex h-8 items-center text-[11px] text-white/25">
+                <span style={{ paddingLeft: LABEL_W / 3 }}>
+                  No keyframes yet — use the ◆ button next to any parameter
+                  slider to add keyframes at the playhead
+                </span>
+              </div>
+            ) : (
+              tracks.map((t) => (
+                <TrackRow
+                  key={t.paramId}
+                  paramId={t.paramId}
+                  duration={timelineDuration}
+                />
+              ))
+            )}
+          </div>
         </div>
       )}
 
