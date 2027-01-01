@@ -294,12 +294,15 @@ export function LightController() {
 export function TimelineController() {
   const timelineTime = useEditorStore((s) => s.timelineTime);
   const isTimelinePlaying = useEditorStore((s) => s.isTimelinePlaying);
-  const playheadTimeRef = useRef(timelineTime);
+  // Raw (unquantized) clock: quantizing the accumulated value each frame
+  // would stall playback whenever the frame delta is smaller than the
+  // quantum (round(0.016 / 0.1) = 0 forever)
+  const rawTimeRef = useRef(timelineTime);
 
   // Keep the clock in a ref so playback never re-renders on its own; the
   // store write per frame is what updates the playhead UI
   useEffect(() => {
-    playheadTimeRef.current = timelineTime;
+    rawTimeRef.current = timelineTime;
   }, [timelineTime]);
 
   const applySampled = () =>
@@ -315,10 +318,14 @@ export function TimelineController() {
     if (!isTimelinePlaying) return;
     const store = useEditorStore.getState();
     const duration = clampTimelineDuration(store.timelineDuration);
-    // The playhead moves in 10 ms steps (quantized like manual scrubbing)
-    let next = quantizeTimelineTime(playheadTimeRef.current + delta);
-    if (next >= duration) next = 0; // loop
-    playheadTimeRef.current = next;
+    let raw = rawTimeRef.current + delta;
+    if (raw >= duration) raw = 0; // loop
+    rawTimeRef.current = raw;
+    // The playhead snaps to the quantum (e.g. 10 ms); only update the store
+    // (and re-sample) when the snapped value actually changes — at a 0.1 s
+    // quantum that is roughly every 6th frame
+    const next = quantizeTimelineTime(raw);
+    if (next === store.timelineTime) return;
     store.setTimelineTime(next);
     applySampled();
   });
