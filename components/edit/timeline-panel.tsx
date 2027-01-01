@@ -4,7 +4,7 @@
 // duration (5s–5min), a scrubable playhead and one row per animated track
 // with draggable keyframe diamonds.
 
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Play,
@@ -177,6 +177,22 @@ export function TimelinePanel() {
   const [durationOpen, setDurationOpen] = useState(false);
   const [durationDraft, setDurationDraft] = useState("");
   const rulerRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Vertical wheel scrolls the timeline horizontally (browsers only do this
+  // natively with Shift, since the container is overflow-x). The listener
+  // must be non-passive to allow preventDefault.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY === 0) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
 
   const scrub = useCallback(
     (clientX: number) => {
@@ -284,7 +300,7 @@ export function TimelinePanel() {
       {!collapsed && (
         // Horizontal scroll shared by the ruler and all track rows; the
         // parameter-label columns are sticky against this container
-        <div className="overflow-x-auto pb-2">
+        <div ref={scrollRef} className="overflow-x-auto pb-2">
           <div style={{ width: LABEL_W + timelineDuration * PX_PER_SEC }}>
             {/* Ruler + playhead */}
             <div className="flex border-t border-b border-white/[0.07]">
