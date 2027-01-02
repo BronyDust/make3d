@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { AsteriskIcon } from "@/components/ui/icons";
+import { TheSolLogo } from "@/components/ui/thesol-logo";
 import { sanitizeSvgForPreview, isValidSvg } from "@/lib/svg-sanitizer";
 import {
   PROJECT_FILE_EXTENSION,
@@ -594,6 +595,16 @@ export default function Home() {
                 3D
               </span>
             </span>
+            <a
+              href="https://thesol.ru"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-3 flex h-6 items-center gap-1.5 rounded-sm px-2 text-[11px] font-medium tracking-[0.08em] transition-opacity duration-200 hover:opacity-80"
+              style={{ color: "#e81c4f" }}
+              title="thesol.ru">
+              <span>Powered by</span>
+              <TheSolLogo size={12} />
+            </a>
             {/* Menu-style buttons — like File/View in desktop apps */}
             <nav className="ml-4 flex items-center gap-4">
               <button
