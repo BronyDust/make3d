@@ -27,10 +27,7 @@ function AboutModalShell({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div
-        className="absolute inset-0 bg-black/80"
-        onClick={onClose}
-      />
+      <div className="absolute inset-0 bg-black/80" onClick={onClose} />
       <div
         className="relative z-10 flex max-h-[85dvh] w-full max-w-3xl flex-col rounded-md font-mono"
         style={{
@@ -75,7 +72,8 @@ export function LicenseModal({
         className="whitespace-pre-wrap"
         style={{
           margin: 0,
-          fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
+          fontFamily:
+            "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
         }}>
         {LICENSE_TEXT}
       </pre>
@@ -96,15 +94,23 @@ export function CreditsModal({
   return (
     <AboutModalShell open={open} onClose={onClose} title="Credits">
       <p className="mb-4">
-        The original version was created by{" "}
         <a
-          href="https://github.com/amaancoderx"
+          href="https://github.com/lakshaybhushan"
           target="_blank"
           rel="noopener noreferrer"
           className={linkClass}>
           Lakshay Bhushan
         </a>{" "}
-        in 2025. Forked by{" "}
+        created Vecto3D, the original software.{" "}
+        <a
+          href="https://github.com/amaancoderx"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={linkClass}>
+          amaancoderx
+        </a>{" "}
+        built Make3D on top of it. The current version is a fork of that Make3D
+        by{" "}
         <a
           href="https://github.com/BronyDust"
           target="_blank"
@@ -119,9 +125,9 @@ export function CreditsModal({
           rel="noopener noreferrer"
           className={linkClass}>
           thesol.ru
-        </a>{" "}
-        in 2026. Many new features and improvements have been added compared to
-        the original software.
+        </a>
+        . Many new features and improvements have been added compared to
+        previous versions.
       </p>
       <p className="text-white/45">Licensed under the MIT License.</p>
     </AboutModalShell>

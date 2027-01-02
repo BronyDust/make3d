@@ -1,7 +1,8 @@
 MIT License
 
-Original idea and software Copyright (c) 2025 Lakshay Bhushan
-Modifications and fork Copyright (c) 2026 Sergey Ivanov (thesol.ru)
+Original software (Vecto3D) Copyright (c) 2025 Lakshay Bhushan
+Make3D modifications Copyright (c) 2026 amaancoderx
+Further modifications and fork Copyright (c) 2026 Sergey Ivanov (thesol.ru)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -14,9 +15,10 @@ furnished to do so, subject to the following conditions:
 all copies or substantial portions of the Software.
 
 2. Attribution notice. Any distribution or public use of the Software, in
-source or compiled form, must retain visible attribution to both the original
-author, Lakshay Bhushan, and the modifier, Sergey Ivanov (thesol.ru), for
-example in the application's About/Credits section or its public repository
+source or compiled form, must retain visible attribution to the original
+author, Lakshay Bhushan (Vecto3D), to amaancoderx (Make3D), and to the
+modifier of the current version, Sergey Ivanov (thesol.ru), for example in
+the application's About/Credits section or its public repository
 description.
 
 3. Modified files must carry prominent notices stating that they were changed.
