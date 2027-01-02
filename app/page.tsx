@@ -12,7 +12,14 @@ import {
   ChevronRight,
   Columns2,
   LoaderCircle,
+  ChevronDown,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { motion, AnimatePresence } from "framer-motion";
 import { AsteriskIcon } from "@/components/ui/icons";
 import { TheSolLogo } from "@/components/ui/thesol-logo";
@@ -605,28 +612,61 @@ export default function Home() {
               <span>Powered by</span>
               <TheSolLogo size={12} />
             </a>
-            {/* Menu-style buttons — like File/View in desktop apps */}
+            {/* Menu-style dropdowns — like File/View in desktop apps */}
             <nav className="ml-4 flex items-center gap-4">
-              <button
-                onClick={handleSaveProject}
-                className="text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
-                title="Save project">
-                Save
-              </button>
-              <button
-                onClick={() => openProjectInputRef.current?.click()}
-                className="text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
-                title="Open project">
-                Open
-              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="flex items-center gap-1 text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
+                    title="File menu">
+                    File
+                    <ChevronDown className="h-3 w-3 opacity-60" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={handleSaveProject}>
+                    Save
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={() => openProjectInputRef.current?.click()}>
+                    Open
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               {!showUploadUI && (
-                <button
-                  onClick={() => changeInputRef.current?.click()}
-                  className="text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
-                  title="Change SVG">
-                  Change
-                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      className="flex items-center gap-1 text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
+                      title="SVG menu">
+                      SVG
+                      <ChevronDown className="h-3 w-3 opacity-60" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem
+                      className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                      onSelect={() => changeInputRef.current?.click()}>
+                      Change
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="flex items-center gap-1 text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
+                    title="About menu">
+                    About
+                    <ChevronDown className="h-3 w-3 opacity-60" />
+                  </button>
+                </DropdownMenuTrigger>
+                {/* Intentionally empty for now */}
+                <DropdownMenuContent align="start" className="hidden" />
+              </DropdownMenu>
             </nav>
           </div>
           <div className="flex items-center gap-2">
