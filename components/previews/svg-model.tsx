@@ -10,7 +10,7 @@ import React, {
   useCallback,
 } from "react";
 import * as THREE from "three";
-import { LIGHT_DIFFUSION_SHADER } from "@/lib/light-diffusion";
+import { MODEL_LIGHT_SHADER } from "@/lib/light-diffusion";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
 import { Center } from "@react-three/drei";
 import { TEXTURE_PRESETS } from "@/lib/constants";
@@ -226,7 +226,7 @@ export const SVGModel = forwardRef<THREE.Group, SVGModelProps>(
       return paths
         .map((path, index) => {
           try {
-            const shapes = SVGLoader.createShapes(path);
+            const shapes = path.toShapes();
 
             const processedShapes = shapes.map((shape) => {
               return applySpread(shape, false, spread);
@@ -383,7 +383,7 @@ export const SVGModel = forwardRef<THREE.Group, SVGModelProps>(
         }
 
         const material = new THREE.MeshPhysicalMaterial(materialProps);
-        Object.assign(material, LIGHT_DIFFUSION_SHADER);
+        Object.assign(material, MODEL_LIGHT_SHADER);
         memoryManager.track(material);
         return material;
       },

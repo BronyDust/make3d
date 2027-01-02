@@ -1,7 +1,7 @@
 "use client";
 
 import { useEditorStore } from "@/lib/store";
-import { pcssShadowGLSL } from "@/lib/shadow-pcss";
+import { patchShadowChunk } from "@/lib/shadow-pcss";
 import { shadowSoftnessToSize } from "@/components/previews/model-preview";
 
 // Must match model-preview.tsx
@@ -70,7 +70,7 @@ function generateHTML(o: CodeOpts): string {
 
   // Use three/addons exclusively - no external CDN bundles, no sandbox
   // issues. Parameters below are tuned to approximate the look of the
-  // editor preview (which uses @react-three/postprocessing internally).
+  // editor preview.
   const ppImports: string[] = [];
   if (useComposer) {
     ppImports.push(
@@ -126,7 +126,7 @@ const matProps = {
 
   const meshBlock = o.useCustomColor
     ? `svgData.paths.forEach((path) => {
-  SVGLoader.createShapes(path).forEach((shape) => {
+  path.toShapes().forEach((shape) => {
     const geo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
     const mesh = new THREE.Mesh(geo, sharedMaterial);
     mesh.castShadow = true;
@@ -139,7 +139,7 @@ const matProps = {
   const color = fill && fill !== 'none' ? fill : '#888888';
   const mat = new THREE.MeshPhysicalMaterial({ ...matProps, color: new THREE.Color(color) });
   applyLightDiffusion(mat);
-  SVGLoader.createShapes(path).forEach((shape) => {
+  path.toShapes().forEach((shape) => {
     const geo = new THREE.ExtrudeGeometry(shape, extrudeSettings);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = true;
@@ -349,16 +349,16 @@ renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = ${o.exposure.toFixed(2)};
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-// PCSS soft shadows — the same patch as the editor preview
-// (lib/shadow-pcss.ts): penumbra grows with receiver-blocker distance,
-// for both planar (getShadow) and point (getPointShadow) lights.
-// size = 2 + softness*58, same mapping as ShadowSoftnessController
-const pcssShadowGLSL = ${JSON.stringify(pcssShadowGLSL(shadowSoftnessToSize(o.lightShadowSoftness), PCSS_SHADOW_SAMPLES))};
-THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment
-  .replace('#ifdef USE_SHADOWMAP', '#ifdef USE_SHADOWMAP\\n' + pcssShadowGLSL)
-  .replace('#if defined( SHADOWMAP_TYPE_PCF )', '\\nreturn PCSS(shadowMap, shadowCoord);\\n#if defined( SHADOWMAP_TYPE_PCF )')
-  .replace('#if defined( SHADOWMAP_TYPE_PCF ) || defined( SHADOWMAP_TYPE_PCF_SOFT ) || defined( SHADOWMAP_TYPE_VSM )\\n\\t\\t\\t\\tvec2 offset = vec2( - 1, 1 ) * shadowRadius * texelSize.y;', '#if 1\\n\\t\\t\\t\\tshadow = PCSSPointShadow( shadowMap, bd3D, dp, texelSize.y );\\n\\t\\t#elif 0\\n\\t\\t\\t\\tvec2 offset = vec2( - 1, 1 ) * shadowRadius * texelSize.y;');
+renderer.shadowMap.type = THREE.PCFShadowMap;
+// Same patch as the editor preview (lib/shadow-pcss.ts): real PCSS for
+// planar lights and a bisection PCSS for the point light's cube map on
+// three ≥ 0.188. size = 2 + softness*58, same mapping as
+// ShadowSoftnessController
+THREE.ShaderChunk.shadowmap_pars_fragment = patchShadowChunk(
+  THREE.ShaderChunk.shadowmap_pars_fragment,
+  shadowSoftnessToSize(o.lightShadowSoftness),
+  PCSS_SHADOW_SAMPLES
+);
 document.body.appendChild(renderer.domElement);
 
 // ─── Scene & Camera ───────────────────────────────────
@@ -388,21 +388,22 @@ light.decay = 0;
 const lightDistance = ${o.lightDistance.toFixed(1)};
 const lightAx = ${o.lightOffsetX.toFixed(1)} * Math.PI / 180;
 const lightAy = ${o.lightOffsetY.toFixed(1)} * Math.PI / 180;
-light.position.set(
-  Math.sin(lightAx) * Math.cos(lightAy) * lightDistance,
-  Math.sin(lightAy) * lightDistance,
-  Math.cos(lightAx) * Math.cos(lightAy) * lightDistance
+const lightKeyDir = new THREE.Vector3(
+  Math.sin(lightAx) * Math.cos(lightAy),
+  Math.sin(lightAy),
+  Math.cos(lightAx) * Math.cos(lightAy)
 );
+light.position.copy(lightKeyDir).multiplyScalar(lightDistance);
 light.castShadow = true;
 light.shadow.mapSize.set(2048, 2048);
 light.shadow.camera.near = 0.5;
 light.shadow.camera.far = 1000;
-// Shadow softness comes from the PCSS patch above; the bias has to be
-// large enough (model is ~100 units wide) to keep front faces from
-// shadowing themselves
-light.shadow.bias = -0.0005;
+// No depth bias (see LightController in the editor preview): in three's
+// non-linear point-light depth it would be larger than the model→plate gap
+light.shadow.bias = 0;
 light.shadow.normalBias = 1.5;
 scene.add(light);
+setLightReflex(lightKeyDir, light.color, light.intensity);
 
 // Faint fill so shadowed areas and unlit faces stay readable
 scene.add(new THREE.AmbientLight(0xffffff, 0.35));
@@ -456,10 +457,8 @@ window.addEventListener('resize', () => {
 });
 
 // ─── Animate ──────────────────────────────────────────
-const clock = new THREE.Clock();
 (function animate() {
   requestAnimationFrame(animate);
-  const delta = clock.getDelta();
   controls.update();
   ${renderCall}${o.effectType === "ascii" ? "\n  updateAscii();" : ""}
 })();
@@ -467,7 +466,6 @@ const clock = new THREE.Clock();
 </body>
 </html>`;
 }
-
 
 // Collect the current scene state from the store and build the
 // standalone Three.js HTML document

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState, useSyncExternalStore } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber/legacy";
 import { Plane } from "@react-three/drei";
 import { useTheme } from "next-themes";
 import { motion } from "framer-motion";
@@ -147,7 +147,7 @@ function BackgroundShader({
   useFrame((state, frameDelta) => {
     const mesh = meshRef.current;
     if (mesh) {
-      uniforms.current.iTime.value = state.clock.elapsedTime;
+      uniforms.current.iTime.value = state.elapsed;
       const dt = Math.min(Math.max(frameDelta, 0.001), 0.033);
       const response = 5.0;
       const friction = 1.4;

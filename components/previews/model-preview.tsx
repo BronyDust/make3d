@@ -7,26 +7,27 @@ import React, {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Canvas, useThree, useFrame } from "@react-three/fiber";
+import { Canvas, useThree, useFrame } from "@react-three/fiber/legacy";
 import { OrbitControls } from "@react-three/drei";
-import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
+import type { OrbitControls as OrbitControlsImpl } from "three/examples/jsm/controls/OrbitControls.js";
 import * as THREE from "three";
 import { SimpleEnvironment } from "@/components/previews/environment-presets";
 import type { EnvironmentPresetName } from "@/lib/types";
+import { EffectComposer, type EffectSpec } from "./effect-composer";
 import {
-  EffectComposer,
-  Bloom,
-  BrightnessContrast,
-  ChromaticAberration,
-  Noise,
-  HueSaturation,
-} from "@react-three/postprocessing";
-import { BlendFunction } from "postprocessing";
+  BlendFunction,
+  BloomEffect,
+  BrightnessContrastEffect,
+  ChromaticAberrationEffect,
+  HueSaturationEffect,
+  NoiseEffect,
+} from "postprocessing";
 import { MODEL_FACE_ROTATION, SVGModel } from "./svg-model";
 import { useEditorStore } from "@/lib/store";
 import {
-  LIGHT_DIFFUSION_SHADER,
+  PLATE_LIGHT_SHADER,
   setLightDiffusion,
+  setLightReflex,
 } from "@/lib/light-diffusion";
 import { memoryManager } from "@/lib/memory-manager";
 import { acquirePcssShadow } from "@/lib/shadow-pcss";
@@ -282,6 +283,19 @@ export function LightController() {
     ] as [number, number, number];
   }, [distance, offsetX, offsetY]);
 
+  // Reflex: a fill mirrored around the key light (see light-diffusion.ts)
+  const keyDir = useMemo(
+    () => position.map((v) => v / distance) as [number, number, number],
+    [position, distance],
+  );
+  useEffect(() => {
+    setLightReflex(
+      new THREE.Vector3(...keyDir),
+      new THREE.Color(color),
+      intensity,
+    );
+  }, [keyDir, color, intensity]);
+
   return (
     <pointLight
       position={position}
@@ -293,9 +307,12 @@ export function LightController() {
       shadow-mapSize-height={2048}
       shadow-camera-near={0.5}
       shadow-camera-far={1000}
-      // The model is ~100 units wide, so the bias has to be large enough
-      // to keep front faces from shadowing themselves
-      shadow-bias={-0.0005}
+      // No depth bias on purpose: three ≥ 0.188 compares point-light
+      // shadows in the face camera's non-linear depth, where the plate sits
+      // only ~0.0003 in front of the model at lightDistance 148 (less the
+      // further the light is) — a bias of that size erases the shadow.
+      // Self-shadowing is handled by the normal bias alone
+      shadow-bias={0}
       shadow-normalBias={1.5}
     />
   );
@@ -437,7 +454,7 @@ export function Plate({
       <mesh ref={meshRef} receiveShadow>
         <planeGeometry args={[4000, 4000]} />
         <meshPhysicalMaterial
-          {...LIGHT_DIFFUSION_SHADER}
+          {...PLATE_LIGHT_SHADER}
           color={useCustomColor ? customColor : "#ffffff"}
           roughness={Math.max(0.01, roughness)}
           // A custom color is a coat of paint: a fully metallic surface has no
@@ -494,61 +511,61 @@ export function EditorEffects({
     }
 
     const msaaSamples = isMobile ? 4 : 8;
-    const passes: React.ReactElement[] = [];
+    const effects: EffectSpec[] = [];
     if (useBloom) {
-      passes.push(
-        <Bloom
-          key="bloom-main"
-          intensity={bloomIntensity * 0.8}
-          luminanceThreshold={0.9}
-          luminanceSmoothing={0.3}
-          mipmapBlur={bloomMipmapBlur}
-          radius={0.4}
-        />,
-      );
+      effects.push({
+        key: "bloom-main",
+        effect: BloomEffect,
+        props: {
+          intensity: bloomIntensity * 0.8,
+          luminanceThreshold: 0.9,
+          luminanceSmoothing: 0.3,
+          mipmapBlur: bloomMipmapBlur,
+          radius: 0.4,
+        },
+      });
     }
     if (ppBloomEnabled) {
-      passes.push(
-        <Bloom
-          key="bloom-pp"
-          intensity={ppBloomStrength}
-          luminanceThreshold={0.6}
-          luminanceSmoothing={0.4}
-          mipmapBlur={true}
-          radius={0.7}
-        />,
-      );
+      effects.push({
+        key: "bloom-pp",
+        effect: BloomEffect,
+        props: {
+          intensity: ppBloomStrength,
+          luminanceThreshold: 0.6,
+          luminanceSmoothing: 0.4,
+          mipmapBlur: true,
+          radius: 0.7,
+        },
+      });
     }
     if (ppChromaticEnabled) {
-      passes.push(
-        <ChromaticAberration
-          key="chromatic"
-          offset={chromaticOffset}
-          radialModulation={false}
-          modulationOffset={0}
-        />,
-      );
+      effects.push({
+        key: "chromatic",
+        effect: ChromaticAberrationEffect,
+        options: { radialModulation: false, modulationOffset: 0 },
+        props: { offset: chromaticOffset },
+      });
     }
     if (ppFilmEnabled) {
-      passes.push(
-        <Noise
-          key="noise"
-          opacity={ppFilmIntensity}
-          blendFunction={BlendFunction.OVERLAY}
-          premultiply
-        />,
-      );
+      effects.push({
+        key: "noise",
+        effect: NoiseEffect,
+        options: { blendFunction: BlendFunction.OVERLAY, premultiply: true },
+        props: { "blendMode-opacity-value": ppFilmIntensity },
+      });
     }
-    passes.push(
-      <BrightnessContrast key="bc" brightness={0} contrast={contrast - 1} />,
-    );
-    passes.push(<HueSaturation key="hs" saturation={saturation - 1} hue={0} />);
+    effects.push({
+      key: "brightness-contrast",
+      effect: BrightnessContrastEffect,
+      props: { brightness: 0, contrast: contrast - 1 },
+    });
+    effects.push({
+      key: "hue-saturation",
+      effect: HueSaturationEffect,
+      props: { hue: 0, saturation: saturation - 1 },
+    });
 
-    return (
-      <EffectComposer multisampling={msaaSamples}>
-        {passes as unknown as React.ReactElement}
-      </EffectComposer>
-    );
+    return <EffectComposer effects={effects} multisampling={msaaSamples} />;
   }, [
     useBloom,
     bloomIntensity,
@@ -720,7 +737,6 @@ export const ModelPreview = React.memo<ModelPreviewProps>(
 
     return (
       <Canvas
-        shadows={isSafariMobileDevice ? false : "soft"}
         camera={{
           position: isMobile ? [0, 20, 180] : [0, 0, 150],
           fov: isMobile ? 65 : 50,
@@ -729,6 +745,7 @@ export const ModelPreview = React.memo<ModelPreviewProps>(
         frameloop={isSafariMobileDevice ? "demand" : "always"}
         performance={{ min: isSafariMobileDevice ? 0.3 : 0.5 }}
         gl={{
+          shadows: !isSafariMobileDevice,
           antialias: !isSafariMobileDevice,
           outputColorSpace: "srgb",
           toneMapping: THREE.AgXToneMapping,

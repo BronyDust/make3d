@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useThree, useFrame } from "@react-three/fiber";
+import { Canvas, useThree, useFrame } from "@react-three/fiber/legacy";
 import * as THREE from "three";
 import { Crop, Download, X } from "lucide-react";
 import { toast } from "sonner";
@@ -351,7 +351,6 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
             className="relative mx-auto cursor-grab border border-white/30 shadow-[0_0_0_1px_rgba(0,0,0,1),0_0_24px_rgba(255,255,255,0.06)] active:cursor-grabbing"
             style={previewStyle}>
             <Canvas
-              shadows="soft"
               camera={{ position: [0, 0, 150], fov: 50 }}
               dpr={
                 typeof window !== "undefined"
@@ -359,6 +358,7 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
                   : 1.5
               }
               gl={{
+                shadows: true,
                 antialias: true,
                 outputColorSpace: "srgb",
                 toneMapping: THREE.AgXToneMapping,
