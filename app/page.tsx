@@ -61,6 +61,7 @@ import { buildSceneHTML } from "@/lib/scene-html";
 import { CropModal } from "@/components/modals/crop-modal";
 import { VideoResultModal } from "@/components/modals/video-result-modal";
 import { EmbedModal } from "@/components/modals/embed-modal";
+import { CreditsModal, LicenseModal } from "@/components/modals/about-modals";
 
 const isSafari = (): boolean => {
   if (typeof window === "undefined") return false;
@@ -209,6 +210,8 @@ export default function Home() {
   const [timelineVisible, setTimelineVisible] = useState(true);
   // Get Embed modal (File menu)
   const [embedModalOpen, setEmbedModalOpen] = useState(false);
+  const [licenseModalOpen, setLicenseModalOpen] = useState(false);
+  const [creditsModalOpen, setCreditsModalOpen] = useState(false);
 
   // Toggle panels with W (settings) and T (keyframes); ц/е for the
   // Russian layout
@@ -817,8 +820,29 @@ export default function Home() {
                     <ChevronDown className="h-3 w-3 opacity-60" />
                   </button>
                 </DropdownMenuTrigger>
-                {/* Intentionally empty for now */}
-                <DropdownMenuContent align="start" className="hidden" />
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={() =>
+                      window.open(
+                        "https://github.com/BronyDust/make3d",
+                        "_blank",
+                        "noopener,noreferrer",
+                      )
+                    }>
+                    Source
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={() => setLicenseModalOpen(true)}>
+                    License
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={() => setCreditsModalOpen(true)}>
+                    Credits
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
               </DropdownMenu>
             </nav>
           </div>
@@ -1250,6 +1274,14 @@ export default function Home() {
       <EmbedModal
         open={embedModalOpen}
         onClose={() => setEmbedModalOpen(false)}
+      />
+      <LicenseModal
+        open={licenseModalOpen}
+        onClose={() => setLicenseModalOpen(false)}
+      />
+      <CreditsModal
+        open={creditsModalOpen}
+        onClose={() => setCreditsModalOpen(false)}
       />
     </main>
   );
