@@ -202,12 +202,16 @@ export const SVGModel = forwardRef<THREE.Group, SVGModelProps>(
           height = vbHeight;
         }
 
-        setDimensions({ width, height });
+        // Deferred to a microtask: state updates are not allowed to run
+        // synchronously in the effect body
+        queueMicrotask(() => {
+          setDimensions({ width, height });
 
-        const loader = new SVGLoader();
-        const svgResult = loader.parse(svgString);
-        setPaths(svgResult.paths);
-        onLoadComplete?.();
+          const loader = new SVGLoader();
+          const svgResult = loader.parse(svgString);
+          setPaths(svgResult.paths);
+          onLoadComplete?.();
+        });
       } catch (error) {
         console.error("SVG parsing error:", error);
         onError?.(

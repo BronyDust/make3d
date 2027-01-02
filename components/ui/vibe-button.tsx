@@ -1,4 +1,4 @@
-import React, { useRef, useCallback } from "react";
+import React, { useRef, useState, useCallback } from "react";
 
 interface VibeButtonProps {
   text: string;
@@ -22,15 +22,14 @@ const VibeButton = ({
   onVibeToggle,
 }: VibeButtonProps) => {
   const holdTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const isHoldingActionRef = useRef(false);
+  // State (not a ref) so the hold indicator renders reactively
+  const [isHoldingAction, setIsHoldingAction] = useState(false);
 
   const handleMouseDown = useCallback(() => {
-    isHoldingActionRef.current = true;
+    setIsHoldingAction(true);
     holdTimeoutRef.current = setTimeout(() => {
-      if (isHoldingActionRef.current) {
-        onVibeToggle?.(true);
-        isHoldingActionRef.current = false;
-      }
+      onVibeToggle?.(true);
+      setIsHoldingAction(false);
     }, 1500);
   }, [onVibeToggle]);
 
@@ -39,10 +38,10 @@ const VibeButton = ({
       clearTimeout(holdTimeoutRef.current);
       holdTimeoutRef.current = null;
     }
-    if (isHoldingActionRef.current) {
-      onClick?.();
-    }
-    isHoldingActionRef.current = false;
+    setIsHoldingAction((wasHolding) => {
+      if (wasHolding) onClick?.();
+      return false;
+    });
   }, [onClick]);
 
   const handleMouseLeave = useCallback(() => {
@@ -50,7 +49,7 @@ const VibeButton = ({
       clearTimeout(holdTimeoutRef.current);
       holdTimeoutRef.current = null;
     }
-    isHoldingActionRef.current = false;
+    setIsHoldingAction(false);
   }, []);
 
   const gradientStyle = `linear-gradient(to right, ${gradientColors.join(", ")})`;
@@ -71,7 +70,7 @@ const VibeButton = ({
       }>
       <div className="absolute inset-0 rounded-xl border border-white/10" />
 
-      {isHoldingActionRef.current && (
+      {isHoldingAction && (
         <div className="absolute bottom-0 left-0 h-0.5 w-full">
           <div
             className="h-full transition-all duration-[1500ms] ease-linear"

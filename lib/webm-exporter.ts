@@ -61,7 +61,6 @@ export async function supportsWebCodecs(): Promise<boolean> {
 async function exportWithWebCodecs({
   duration,
   fps,
-  fileName,
   onProgress,
   signal,
 }: WebMExportOptions): Promise<Blob> {

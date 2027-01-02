@@ -66,6 +66,7 @@ function CropCamera({
   // Same projection as the main viewport
   useEffect(() => {
     if (camera instanceof THREE.PerspectiveCamera && camera.fov !== fov) {
+      // eslint-disable-next-line react-hooks/immutability -- R3F live camera
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
@@ -84,6 +85,7 @@ function CropCamera({
       aspect > 0 &&
       camera.aspect !== aspect
     ) {
+      // eslint-disable-next-line react-hooks/immutability -- R3F live camera
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
     }
@@ -215,6 +217,7 @@ function CropExposure() {
   const { gl } = useThree();
   const exposure = useEditorStore((s) => s.exposure);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability -- R3F live renderer
     gl.toneMappingExposure = exposure;
   }, [gl, exposure]);
   return null;

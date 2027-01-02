@@ -85,18 +85,20 @@ export function CustomEnvironment({ imageUrl }: CustomEnvironmentProps) {
 }
 
 export function EXREnvironment({ exrFile }: { exrFile: string }) {
+  // Adopt a cached texture during render (the documented "adjust state when
+  // props change" pattern) instead of synchronously inside an effect
   const [texture, setTexture] = useState<THREE.Texture | null>(
     () => textureCache.get(exrFile) || null,
   );
+  const cachedTexture = textureCache.get(exrFile) ?? null;
+  if (cachedTexture && cachedTexture !== texture) {
+    setTexture(cachedTexture);
+  }
 
   useEffect(() => {
     preloadEXRTextures();
 
     if (textureCache.has(exrFile)) {
-      const cachedTexture = textureCache.get(exrFile)!;
-      if (texture !== cachedTexture) {
-        setTexture(cachedTexture);
-      }
       return;
     }
 
@@ -125,7 +127,7 @@ export function EXREnvironment({ exrFile }: { exrFile: string }) {
     return () => {
       isMounted = false;
     };
-  }, [exrFile, texture]);
+  }, [exrFile]);
 
   return texture ? (
     <Environment key={exrFile} map={texture} background={false} />

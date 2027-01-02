@@ -10,7 +10,7 @@ import { useTheme } from "next-themes";
 import { Input } from "@/components/ui/input";
 import { PopoverPicker } from "../ui/color-picker";
 import { Switch } from "@/components/ui/switch";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 
 export function BackgroundControls() {
   const backgroundColor = useEditorStore((state) => state.backgroundColor);
@@ -41,7 +41,13 @@ export function BackgroundControls() {
       : backgroundColor,
   );
 
-  useEffect(() => {
+  // Keep transparency state in sync when the color changes externally:
+  // adjusted during render (the documented "adjust state when props change"
+  // pattern) instead of synchronously inside an effect
+  const [prevBackgroundColor, setPrevBackgroundColor] =
+    useState(backgroundColor);
+  if (backgroundColor !== prevBackgroundColor) {
+    setPrevBackgroundColor(backgroundColor);
     const isTransparentNow =
       (backgroundColor.length === 9 && backgroundColor.endsWith("00")) ||
       backgroundColor === "transparent";
@@ -49,7 +55,7 @@ export function BackgroundControls() {
     if (!isTransparentNow) {
       setLastOpaqueColor(backgroundColor);
     }
-  }, [backgroundColor]);
+  }
 
   const handleTransparencyToggle = (checked: boolean) => {
     setIsTransparent(checked);

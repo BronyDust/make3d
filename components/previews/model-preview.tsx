@@ -1,4 +1,12 @@
-import React, { useEffect, useMemo, useRef, Suspense, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  Suspense,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Canvas, useThree, useFrame } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
@@ -25,6 +33,9 @@ import { acquirePcssShadow } from "@/lib/shadow-pcss";
 import { clampTimelineDuration, quantizeTimelineTime } from "@/lib/keyframes";
 import { applySampledValues } from "@/lib/animatable-params";
 import { exportRenderBridge } from "@/lib/webm-exporter";
+
+// Stable no-op subscription for useSyncExternalStore-based client detection
+const subscribeNoop = () => () => {};
 
 // Detect Safari mobile for performance optimizations
 const isSafariMobile = (): boolean => {
@@ -68,6 +79,7 @@ const CustomBackground = () => {
     const bg = backgroundColor || "#000000";
     const alpha = hexaToAlpha(bg);
     if (!useBloom) {
+      // eslint-disable-next-line react-hooks/immutability -- R3F live renderer
       gl.autoClear = true;
     }
 
@@ -83,6 +95,7 @@ function ExposureController() {
   const { gl } = useThree();
   const exposure = useEditorStore((s) => s.exposure);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability -- R3F live renderer
     gl.toneMappingExposure = exposure;
   }, [gl, exposure]);
   return null;
@@ -117,6 +130,7 @@ function CameraController({
 
   useEffect(() => {
     if (camera instanceof THREE.PerspectiveCamera) {
+      // eslint-disable-next-line react-hooks/immutability -- R3F live camera
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
@@ -152,7 +166,7 @@ function CameraController({
     }
     camera.updateProjectionMatrix();
     applying.current = false;
-  }, [camera, orbitRef, targetX, targetY, distance, azimuth, polar]);
+  }, [camera, orbitRef, targetX, targetY, distance, azimuth, polar, isMobile]);
 
   // Mirror the controls' live state (user drags, zoom, autoRotate) into the
   // store so the CAMERA section always shows the current view. Throttled to
@@ -305,14 +319,15 @@ export function TimelineController() {
     rawTimeRef.current = timelineTime;
   }, [timelineTime]);
 
-  const applySampled = () =>
-    applySampledValues(useEditorStore.getState().timelineTime);
+  const applySampled = useCallback(
+    () => applySampledValues(useEditorStore.getState().timelineTime),
+    [],
+  );
 
   // Scrubbing: when paused, any playhead change re-applies sampled values
   useEffect(() => {
     if (!isTimelinePlaying) applySampled();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timelineTime, isTimelinePlaying]);
+  }, [timelineTime, isTimelinePlaying, applySampled]);
 
   useFrame((_, delta) => {
     if (!isTimelinePlaying) return;
@@ -390,7 +405,6 @@ export function Plate({
   const box = useMemo(() => new THREE.Box3(), []);
 
   const distance = useEditorStore((s) => s.plateDistance);
-  const materialPreset = useEditorStore((s) => s.plateMaterialPreset);
   const roughness = useEditorStore((s) => s.plateRoughness);
   const metalness = useEditorStore((s) => s.plateMetalness);
   const clearcoat = useEditorStore((s) => s.plateClearcoat);
@@ -604,12 +618,13 @@ function CanvasCapture({
 
 export const ModelPreview = React.memo<ModelPreviewProps>(
   ({ svgData, modelGroupRef, modelRef, isMobile, canvasRef }) => {
-    // Detect Safari mobile once on mount for performance optimizations
-    const [isSafariMobileDevice, setIsSafariMobileDevice] = useState(false);
-
-    useEffect(() => {
-      setIsSafariMobileDevice(isSafariMobile());
-    }, []);
+    // Detect Safari mobile for performance optimizations (client-only,
+    // no setState-in-effect)
+    const isSafariMobileDevice = useSyncExternalStore(
+      subscribeNoop,
+      isSafariMobile,
+      () => false,
+    );
 
     // Use fine-grained selectors for all state
     const depth = useEditorStore((state) => state.depth);

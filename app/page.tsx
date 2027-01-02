@@ -1,6 +1,13 @@
 "use client";
 
-import { useRef, useEffect, useState, useCallback, useMemo } from "react";
+import {
+  useRef,
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import type * as THREE from "three";
 import { toast } from "sonner";
 import {
@@ -69,6 +76,13 @@ const isSafari = (): boolean => {
   return /Safari/.test(ua) && !/Chrome/.test(ua) && !/Edge/.test(ua);
 };
 
+const PHASES = [
+  "PARSING VECTORS",
+  "EXTRUDING GEOMETRY",
+  "APPLYING MATERIAL",
+  "FINALISING",
+];
+
 function LoadingOverlay({
   svgContent,
   bg,
@@ -77,14 +91,8 @@ function LoadingOverlay({
   bg: string;
 }) {
   const [phase, setPhase] = useState(0);
-  const phases = [
-    "PARSING VECTORS",
-    "EXTRUDING GEOMETRY",
-    "APPLYING MATERIAL",
-    "FINALISING",
-  ];
   useEffect(() => {
-    const t = setInterval(() => setPhase((p) => (p + 1) % phases.length), 700);
+    const t = setInterval(() => setPhase((p) => (p + 1) % PHASES.length), 700);
     return () => clearInterval(t);
   }, []);
 
@@ -177,7 +185,7 @@ function LoadingOverlay({
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.25 }}
             className="text-[11px] tracking-[0.22em] text-white/35">
-            {phases[phase]}
+            {PHASES[phase]}
           </motion.p>
         </AnimatePresence>
 
@@ -202,8 +210,17 @@ function LoadingOverlay({
   );
 }
 
+// Stable no-op subscription for useSyncExternalStore-based client detection
+const subscribeNoop = () => () => {};
+
 export default function Home() {
-  const [isClientMounted, setIsClientMounted] = useState(false);
+  // Hydration-safe client detection without setState-in-effect: server
+  // snapshot is false, client snapshot is true
+  const isClientMounted = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
   // Desktop settings panel collapsed to a narrow right-edge strip
   const [settingsCollapsed, setSettingsCollapsed] = useState(false);
   // Keyframe timeline visibility
@@ -228,7 +245,12 @@ export default function Home() {
         return;
       if (e.key === "w" || e.key === "W" || e.key === "ц" || e.key === "Ц") {
         setSettingsCollapsed((c) => !c);
-      } else if (e.key === "t" || e.key === "T" || e.key === "е" || e.key === "Е") {
+      } else if (
+        e.key === "t" ||
+        e.key === "T" ||
+        e.key === "е" ||
+        e.key === "Е"
+      ) {
         setTimelineVisible((v) => !v);
       }
     };
@@ -237,7 +259,11 @@ export default function Home() {
   }, []);
   const [activeSection, setActiveSection] = useState<string | null>("geometry");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [showSafariWarning, setShowSafariWarning] = useState(false);
+  const showSafariWarning = useSyncExternalStore(
+    subscribeNoop,
+    isSafari,
+    () => false,
+  );
   const [safariDismissed, setSafariDismissed] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [svgPreviewContent, setSvgPreviewContent] = useState<string | null>(
@@ -246,10 +272,6 @@ export default function Home() {
   const [isCompareMode, setIsCompareMode] = useState(false);
   const [dividerPos, setDividerPos] = useState(50);
 
-  // Loading overlay state
-  const [overlayVisible, setOverlayVisible] = useState(false);
-  const [overlayExiting, setOverlayExiting] = useState(false);
-  const prevSvgRef = useRef<string | null>(null);
   const overlayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -265,6 +287,22 @@ export default function Home() {
 
   const svgData = useEditorStore((state) => state.svgData);
   const fileName = useEditorStore((state) => state.fileName);
+
+  // Overlay visibility tracks the arrived SVG. New/removed data is detected
+  // during render (the documented "adjust state when props change" pattern)
+  // instead of synchronously inside an effect
+  const [overlay, setOverlay] = useState<{
+    data: string | null;
+    visible: boolean;
+    exiting: boolean;
+  }>(() => ({ data: svgData, visible: false, exiting: false }));
+  if (overlay.data !== svgData) {
+    setOverlay(
+      svgData
+        ? { data: svgData, visible: true, exiting: false }
+        : { data: svgData, visible: false, exiting: false },
+    );
+  }
   const exportActions = useExportActions(fileName, modelGroupRef);
 
   // File → Get HTML: download the standalone scene HTML
@@ -430,9 +468,6 @@ export default function Home() {
   }, [svgData, processFile, processSvgContent]);
 
   useEffect(() => {
-    setIsClientMounted(true);
-    setShowSafariWarning(isSafari());
-
     const modelGroup = modelGroupRef.current;
     const model = modelRef.current;
     if (modelGroup) memoryManager.track(modelGroup);
@@ -479,29 +514,21 @@ export default function Home() {
     };
   }, [svgData]);
 
-  // Show loading overlay whenever a new SVG arrives
+  // Show SVG preview for 2.6s minimum, then fade the overlay out
   useEffect(() => {
-    if (svgData && svgData !== prevSvgRef.current) {
-      prevSvgRef.current = svgData;
-      if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
-      setOverlayExiting(false);
-      setOverlayVisible(true);
-      // Show SVG preview for 2.6s minimum, then fade out
-      overlayTimerRef.current = setTimeout(() => {
-        setOverlayExiting(true);
-        setTimeout(() => setOverlayVisible(false), 650);
-      }, 2600);
-    }
-    if (!svgData) {
-      if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
-      setOverlayVisible(false);
-      setOverlayExiting(false);
-      prevSvgRef.current = null;
-    }
+    if (!overlay.visible) return;
+    if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
+    overlayTimerRef.current = setTimeout(() => {
+      setOverlay((o) => ({ ...o, exiting: true }));
+      overlayTimerRef.current = setTimeout(
+        () => setOverlay((o) => ({ ...o, visible: false })),
+        650,
+      );
+    }, 2600);
     return () => {
       if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
     };
-  }, [svgData]);
+  }, [overlay.visible, overlay.exiting]);
 
   const handleReset = () => {
     resetEditor();
@@ -694,8 +721,7 @@ export default function Home() {
                     Open
                   </DropdownMenuItem>
                   <DropdownMenuSub>
-                    <DropdownMenuSubTrigger
-                      className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                    <DropdownMenuSubTrigger className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
                       Export Image
                     </DropdownMenuSubTrigger>
                     <DropdownMenuPortal>
@@ -714,8 +740,7 @@ export default function Home() {
                     </DropdownMenuPortal>
                   </DropdownMenuSub>
                   <DropdownMenuSub>
-                    <DropdownMenuSubTrigger
-                      className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                    <DropdownMenuSubTrigger className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
                       Export Video
                     </DropdownMenuSubTrigger>
                     <DropdownMenuPortal>
@@ -730,8 +755,7 @@ export default function Home() {
                     </DropdownMenuPortal>
                   </DropdownMenuSub>
                   <DropdownMenuSub>
-                    <DropdownMenuSubTrigger
-                      className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                    <DropdownMenuSubTrigger className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
                       Export Model
                     </DropdownMenuSubTrigger>
                     <DropdownMenuPortal>
@@ -1102,11 +1126,11 @@ export default function Home() {
 
               {/* Premium loading overlay — shown on new SVG upload, fades out when ready */}
               <AnimatePresence>
-                {overlayVisible && (
+                {overlay.visible && (
                   <motion.div
                     className="absolute inset-0"
                     initial={{ opacity: 1 }}
-                    animate={{ opacity: overlayExiting ? 0 : 1 }}
+                    animate={{ opacity: overlay.exiting ? 0 : 1 }}
                     transition={{ duration: 0.65, ease: "easeInOut" }}>
                     <LoadingOverlay
                       svgContent={svgPreviewContent}
@@ -1143,34 +1167,34 @@ export default function Home() {
           </button>
         ) : (
           <>
-        {/* Top shimmer line */}
-        <div
-          style={{
-            height: "1px",
-            flexShrink: 0,
-            background:
-              "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.14) 30%, rgba(255,255,255,0.07) 70%, transparent 100%)",
-          }}
-        />
-        {/* Panel header */}
-        <div
-          className="flex h-10 shrink-0 items-center justify-between px-4"
-          style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-          <button
-            onClick={() => setSettingsCollapsed(true)}
-            className="text-white/40 transition-colors hover:text-white/80"
-            title="Hide settings (W)">
-            <ChevronRight size={14} />
-          </button>
-        </div>
-        <div
-          className="flex-1 overflow-y-auto"
-          style={{ scrollbarWidth: "none" }}>
-          <MinimalControls
-            activeSection={activeSection}
-            onSectionChange={setActiveSection}
-          />
-        </div>
+            {/* Top shimmer line */}
+            <div
+              style={{
+                height: "1px",
+                flexShrink: 0,
+                background:
+                  "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.14) 30%, rgba(255,255,255,0.07) 70%, transparent 100%)",
+              }}
+            />
+            {/* Panel header */}
+            <div
+              className="flex h-10 shrink-0 items-center justify-between px-4"
+              style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+              <button
+                onClick={() => setSettingsCollapsed(true)}
+                className="text-white/40 transition-colors hover:text-white/80"
+                title="Hide settings (W)">
+                <ChevronRight size={14} />
+              </button>
+            </div>
+            <div
+              className="flex-1 overflow-y-auto"
+              style={{ scrollbarWidth: "none" }}>
+              <MinimalControls
+                activeSection={activeSection}
+                onSectionChange={setActiveSection}
+              />
+            </div>
           </>
         )}
       </div>

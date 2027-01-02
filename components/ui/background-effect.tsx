@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useEffect, useState } from "react";
+import { useRef, useEffect, useState, useSyncExternalStore } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Plane } from "@react-three/drei";
 import { useTheme } from "next-themes";
@@ -114,6 +114,8 @@ function BackgroundShader({
   const driftOffsetRef = useRef(new THREE.Vector2(0, 0));
   const lastPointerPosRef = useRef<{ x: number; y: number } | null>(null);
 
+  // Stable uniform object for the shader material; shader uniforms are
+  // inherently mutable (three.js API)
   const uniforms = useRef({
     iTime: { value: 0 },
     iResolution: {
@@ -125,7 +127,7 @@ function BackgroundShader({
 
   useEffect(() => {
     uniforms.current.isDark.value = isDark ? 1.0 : 0.0;
-  }, [isDark]);
+  }, [isDark, uniforms]);
 
   useEffect(() => {
     const updateDimensions = () => {
@@ -242,6 +244,9 @@ function BackgroundShader({
             memoryManager.track(material);
           }
         }}
+        // Three.js material uniforms are a live mutable object; passing the
+        // stable ref value here is intentional (identity never changes)
+        // eslint-disable-next-line react-hooks/refs
         uniforms={uniforms.current}
         vertexShader={vertexShader}
         fragmentShader={fragmentShader}
@@ -252,40 +257,48 @@ function BackgroundShader({
   );
 }
 
+// Stable no-op subscription for useSyncExternalStore-based client detection
+const subscribeNoop = () => () => {};
+
+// Viewport height as an external store: no setState-in-effect needed
+function subscribeViewport(onChange: () => void) {
+  window.addEventListener("resize", onChange);
+  window.addEventListener("orientationchange", onChange);
+  return () => {
+    window.removeEventListener("resize", onChange);
+    window.removeEventListener("orientationchange", onChange);
+  };
+}
+
 export default function BackgroundEffect() {
-  const [mounted, setMounted] = useState(false);
-  const [viewportHeight, setViewportHeight] = useState(0);
+  const mounted = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  const viewportHeight = useSyncExternalStore(
+    subscribeViewport,
+    () => window.innerHeight,
+    () => 0,
+  );
   const { resolvedTheme } = useTheme();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const { isMobile } = useMobileDetection();
 
   useEffect(() => {
-    setMounted(true);
-
-    const updateViewportHeight = () => {
-      // Get the actual visible height on iOS Safari
+    // Also set CSS custom property for potential use
+    const updateVhProperty = () => {
       const vh = window.innerHeight;
-      setViewportHeight(vh);
-      // Also set CSS custom property for potential use
       document.documentElement.style.setProperty("--vh", `${vh * 0.01}px`);
     };
-
-    if (typeof window !== "undefined") {
-      updateViewportHeight();
-      window.addEventListener("resize", updateViewportHeight);
-      window.addEventListener("orientationchange", updateViewportHeight);
-
-      // Additional timeout for iOS Safari
-      setTimeout(updateViewportHeight, 100);
-    }
+    updateVhProperty();
+    // Additional timeout for iOS Safari
+    const timeout = setTimeout(updateVhProperty, 100);
 
     const canvas = canvasRef.current;
 
     return () => {
-      if (typeof window !== "undefined") {
-        window.removeEventListener("resize", updateViewportHeight);
-        window.removeEventListener("orientationchange", updateViewportHeight);
-      }
+      clearTimeout(timeout);
       if (canvas) {
         const gl = canvas.getContext("webgl") || canvas.getContext("webgl2");
         if (gl && gl.getExtension("WEBGL_lose_context")) {

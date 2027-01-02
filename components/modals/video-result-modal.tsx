@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo } from "react";
 import { X, Video, Download } from "lucide-react";
 import { downloadBlob } from "@/lib/webm-exporter";
 import { useEditorStore } from "@/lib/store";
@@ -14,17 +14,21 @@ export function VideoResultModal() {
     completedVideoFileName,
   } = useEditorStore();
 
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  // Derive the blob URL during render and revoke it when it changes or the
+  // modal closes — no setState-in-effect needed
+  const previewUrl = useMemo(
+    () =>
+      completedVideoBlob && videoModalOpen
+        ? URL.createObjectURL(completedVideoBlob)
+        : null,
+    [completedVideoBlob, videoModalOpen],
+  );
 
   useEffect(() => {
-    if (completedVideoBlob && videoModalOpen) {
-      const url = URL.createObjectURL(completedVideoBlob);
-      setPreviewUrl(url);
-      return () => {
-        URL.revokeObjectURL(url);
-      };
-    }
-  }, [completedVideoBlob, videoModalOpen]);
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   const handleDownload = () => {
     if (!completedVideoBlob || !completedVideoFileName) return;

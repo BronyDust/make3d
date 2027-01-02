@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { buildSceneHTML } from "@/lib/scene-html";
@@ -15,12 +15,9 @@ export function EmbedModal({
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
-  const [code, setCode] = useState<string | null>(null);
 
-  // Generate once per open so the code always reflects the current scene
-  useEffect(() => {
-    if (open) setCode(buildSceneHTML());
-  }, [open]);
+  // Generated from the current scene on each open, no effect needed
+  const code = useMemo(() => (open ? buildSceneHTML() : null), [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -47,10 +44,7 @@ export function EmbedModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div
-        className="absolute inset-0 bg-black/80"
-        onClick={onClose}
-      />
+      <div className="absolute inset-0 bg-black/80" onClick={onClose} />
       <div
         className="relative z-10 flex max-h-[85dvh] w-full max-w-3xl flex-col rounded-md font-mono"
         style={{

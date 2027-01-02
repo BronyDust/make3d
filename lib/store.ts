@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { MATERIAL_PRESETS, LIGHT_MODE_COLOR } from "@/lib/constants";
+import { MATERIAL_PRESETS } from "@/lib/constants";
 import {
   clampTimelineDuration,
   sortKeyframes,

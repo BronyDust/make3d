@@ -242,7 +242,11 @@ export function TimelinePanel() {
       const store = useEditorStore.getState();
       if (e.key === " ") {
         e.preventDefault();
-        store.isTimelinePlaying ? store.pauseTimeline() : store.playTimeline();
+        if (store.isTimelinePlaying) {
+          store.pauseTimeline();
+        } else {
+          store.playTimeline();
+        }
       } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         e.preventDefault();
         const step = TIMELINE_QUANTUM * (e.key === "ArrowRight" ? 1 : -1);
