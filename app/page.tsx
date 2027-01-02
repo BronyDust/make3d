@@ -11,27 +11,23 @@ import {
   ChevronLeft,
   ChevronRight,
   Columns2,
-  Upload,
+  LoaderCircle,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  GitHubIcon,
-  V0Icon,
-  VercelIcon,
-  XIcon,
-  ChatAppIcon,
-  Vecto3dIcon,
-  AsteriskIcon,
-} from "@/components/ui/icons";
-import {
-  GITHUB_SVG,
-  V0_SVG,
-  VERCEL_SVG,
-  X_SVG,
-  CHAT_APP_SVG,
-  VECTO3D_SVG,
-} from "@/components/data/raw-svgs";
+import { AsteriskIcon } from "@/components/ui/icons";
 import { sanitizeSvgForPreview, isValidSvg } from "@/lib/svg-sanitizer";
+import {
+  PROJECT_FILE_EXTENSION,
+  restoreProjectFile,
+  saveProjectFile,
+} from "@/lib/project-file";
+import {
+  clearAutosave,
+  flushAutosave,
+  restoreAutosave,
+  scheduleAutosave,
+  useAutosaveStore,
+} from "@/lib/autosave";
 
 import { useEditorStore } from "@/lib/store";
 import {
@@ -53,24 +49,6 @@ const isSafari = (): boolean => {
   if (typeof window === "undefined") return false;
   const ua = window.navigator.userAgent;
   return /Safari/.test(ua) && !/Chrome/.test(ua) && !/Edge/.test(ua);
-};
-
-const exampleIcons = [
-  { name: "GitHub", component: GitHubIcon },
-  { name: "v0", component: V0Icon },
-  { name: "Vercel", component: VercelIcon },
-  { name: "X/Twitter", component: XIcon },
-  { name: "AI Chat", component: ChatAppIcon },
-  { name: "Vecto3d", component: Vecto3dIcon },
-];
-
-const iconSvgMap: Record<string, string> = {
-  GitHub: GITHUB_SVG,
-  v0: V0_SVG,
-  Vercel: VERCEL_SVG,
-  "X/Twitter": X_SVG,
-  "AI Chat": CHAT_APP_SVG,
-  Vecto3d: VECTO3D_SVG,
 };
 
 function LoadingOverlay({
@@ -216,8 +194,6 @@ export default function Home() {
   const [svgPreviewContent, setSvgPreviewContent] = useState<string | null>(
     null,
   );
-  const [selectedIcon, setSelectedIcon] = useState<string>("");
-
   const [isCompareMode, setIsCompareMode] = useState(false);
   const [dividerPos, setDividerPos] = useState(50);
 
@@ -229,6 +205,7 @@ export default function Home() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const changeInputRef = useRef<HTMLInputElement>(null);
+  const openProjectInputRef = useRef<HTMLInputElement>(null);
   const dropZoneRef = useRef<HTMLDivElement>(null);
   const modelGroupRef = useRef<THREE.Group | null>(null);
   const modelRef = useRef<THREE.Group | null>(null);
@@ -239,10 +216,10 @@ export default function Home() {
 
   const svgData = useEditorStore((state) => state.svgData);
   const fileName = useEditorStore((state) => state.fileName);
-  const isModelLoading = useEditorStore((state) => state.isModelLoading);
   const svgProcessingError = useEditorStore(
     (state) => state.svgProcessingError,
   );
+  const isAutosaving = useAutosaveStore((state) => state.isSaving);
   const isFullscreen = useEditorStore((state) => state.isFullscreen);
   const setIsFullscreen = useEditorStore((state) => state.setIsFullscreen);
   const resetEditor = useEditorStore((state) => state.resetEditor);
@@ -283,7 +260,6 @@ export default function Home() {
         return;
       }
       setSvgPreviewContent(sanitized);
-      setSelectedIcon("");
       loadSvg(data, name);
       toast.success("SVG PASTED");
     },
@@ -307,31 +283,12 @@ export default function Home() {
               return;
             }
             setSvgPreviewContent(sanitized);
-            setSelectedIcon("");
             loadSvg(data, file.name);
           }
         };
         reader.readAsText(file);
       } else if (file) {
         toast.error("PLEASE UPLOAD AN SVG FILE");
-      }
-    },
-    [loadSvg],
-  );
-
-  const handleIconSelect = useCallback(
-    (iconName: string) => {
-      setSelectedIcon(iconName);
-      const content = iconSvgMap[iconName];
-      if (content) {
-        const sanitized = sanitizeSvgForPreview(content);
-        if (!sanitized) {
-          toast.error("ICON PROCESSING FAILED");
-          return;
-        }
-        setSvgPreviewContent(sanitized);
-        const name = `${iconName.toLowerCase().replace(/\W+/g, "-")}.svg`;
-        loadSvg(content, name);
       }
     },
     [loadSvg],
@@ -429,6 +386,32 @@ export default function Home() {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
   }, [setIsFullscreen]);
 
+  // Restore the last autosaved session once on mount (before any upload)
+  useEffect(() => {
+    void restoreAutosave().then((restored) => {
+      if (restored) toast.success("PREVIOUS SESSION RESTORED");
+    });
+  }, []);
+
+  // Autosave: the change that creates/imports the project re-arms the 5s
+  // debounce too (schedule on attach), and an unload flushes the pending one
+  useEffect(() => {
+    if (!svgData) return;
+    scheduleAutosave();
+    const unsubscribe = useEditorStore.subscribe(scheduleAutosave);
+    const handleUnload = () => flushAutosave();
+    window.addEventListener("pagehide", handleUnload);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    function handleVisibilityChange() {
+      if (document.visibilityState === "hidden") flushAutosave();
+    }
+    return () => {
+      unsubscribe();
+      window.removeEventListener("pagehide", handleUnload);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [svgData]);
+
   // Show loading overlay whenever a new SVG arrives
   useEffect(() => {
     if (svgData && svgData !== prevSvgRef.current) {
@@ -456,9 +439,9 @@ export default function Home() {
   const handleReset = () => {
     resetEditor();
     setSvgPreviewContent(null);
-    setSelectedIcon("");
     setIsCompareMode(false);
     setDividerPos(50);
+    void clearAutosave();
     toast.success("RESET COMPLETE");
   };
 
@@ -467,6 +450,22 @@ export default function Home() {
       document.exitFullscreen();
     } else if (previewContainerRef.current) {
       previewContainerRef.current.requestFullscreen();
+    }
+  };
+
+  const handleSaveProject = () => {
+    saveProjectFile(useEditorStore.getState());
+    toast.success(`PROJECT SAVED AS ${PROJECT_FILE_EXTENSION.toUpperCase()}`);
+  };
+
+  const handleOpenProject = async (file: File) => {
+    try {
+      await restoreProjectFile(file);
+      setIsCompareMode(false);
+      toast.success("PROJECT RESTORED");
+    } catch (error) {
+      console.error("Failed to open project file:", error);
+      toast.error("INVALID PROJECT FILE");
     }
   };
 
@@ -501,7 +500,7 @@ export default function Home() {
 
   return (
     <main
-      className="flex h-[100dvh] w-full flex-col font-mono text-[14px] tracking-wide text-white uppercase md:flex-row"
+      className="flex h-dvh w-full flex-col font-mono text-[14px] tracking-wide text-white uppercase md:flex-row"
       style={{ background: "#0d0d0f" }}>
       <EditManagers />
 
@@ -527,6 +526,26 @@ export default function Home() {
         }}
       />
 
+      {/* File input for OPEN — off-screen, not display:none */}
+      <input
+        type="file"
+        ref={openProjectInputRef}
+        accept={PROJECT_FILE_EXTENSION}
+        style={{
+          position: "fixed",
+          top: "-9999px",
+          left: "-9999px",
+          opacity: 0,
+          width: 0,
+          height: 0,
+        }}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void handleOpenProject(file);
+          e.target.value = "";
+        }}
+      />
+
       {/* PREVIEW PANEL */}
       <div className="flex flex-1 flex-col">
         {/* Header */}
@@ -543,20 +562,27 @@ export default function Home() {
                 background: "rgba(255,255,255,0.06)",
                 border: "1px solid rgba(255,255,255,0.1)",
               }}>
-              <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
-                <polygon
-                  points="7,1.5 12,4.25 7,7 2,4.25"
-                  fill="rgba(255,255,255,0.92)"
+              {isAutosaving ? (
+                <LoaderCircle
+                  className="h-3.25 w-3.25 animate-spin text-white/60"
+                  size={13}
                 />
-                <polygon
-                  points="7,7 12,4.25 12,9.75 7,12.5"
-                  fill="rgba(255,255,255,0.4)"
-                />
-                <polygon
-                  points="7,7 2,4.25 2,9.75 7,12.5"
-                  fill="rgba(255,255,255,0.16)"
-                />
-              </svg>
+              ) : (
+                <svg width="13" height="13" viewBox="0 0 14 14" fill="none">
+                  <polygon
+                    points="7,1.5 12,4.25 7,7 2,4.25"
+                    fill="rgba(255,255,255,0.92)"
+                  />
+                  <polygon
+                    points="7,7 12,4.25 12,9.75 7,12.5"
+                    fill="rgba(255,255,255,0.4)"
+                  />
+                  <polygon
+                    points="7,7 2,4.25 2,9.75 7,12.5"
+                    fill="rgba(255,255,255,0.16)"
+                  />
+                </svg>
+              )}
             </div>
             <span className="font-sans text-[14px] tracking-tight">
               <span
@@ -568,46 +594,31 @@ export default function Home() {
                 3D
               </span>
             </span>
-          </div>
-          <div className="flex items-center gap-2">
-            {!showUploadUI && (
-              <>
+            {/* Menu-style buttons — like File/View in desktop apps */}
+            <nav className="ml-4 flex items-center gap-4">
+              <button
+                onClick={handleSaveProject}
+                className="text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
+                title="Save project">
+                Save
+              </button>
+              <button
+                onClick={() => openProjectInputRef.current?.click()}
+                className="text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
+                title="Open project">
+                Open
+              </button>
+              {!showUploadUI && (
                 <button
                   onClick={() => changeInputRef.current?.click()}
-                  className="flex items-center gap-1.5 px-2 py-1.5 text-[12px] font-medium tracking-[0.08em] text-white/55 transition-all duration-200 hover:bg-white/[0.07] hover:text-white/90 sm:gap-2 sm:px-3"
-                  style={{
-                    border: "1px solid rgba(255,255,255,0.12)",
-                    borderRadius: "3px",
-                  }}
+                  className="text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
                   title="Change SVG">
-                  <Upload className="h-3 w-3" />
-                  <span className="hidden sm:inline">CHANGE</span>
+                  Change
                 </button>
-                <button
-                  onClick={() => {
-                    setIsCompareMode((v) => !v);
-                    setDividerPos(50);
-                  }}
-                  className="flex items-center gap-1.5 px-2 py-1.5 text-[12px] font-medium tracking-[0.08em] transition-all duration-200 sm:gap-2 sm:px-3"
-                  style={{
-                    border: isCompareMode
-                      ? "1px solid rgba(255,255,255,0.8)"
-                      : "1px solid rgba(255,255,255,0.12)",
-                    borderRadius: "3px",
-                    background: isCompareMode
-                      ? "rgba(255,255,255,0.92)"
-                      : "transparent",
-                    color: isCompareMode ? "#000" : "rgba(255,255,255,0.5)",
-                    boxShadow: isCompareMode
-                      ? "0 0 16px rgba(255,255,255,0.2)"
-                      : "none",
-                  }}
-                  title="Compare before/after">
-                  <Columns2 className="h-3 w-3" />
-                  <span className="hidden sm:inline">COMPARE</span>
-                </button>
-              </>
-            )}
+              )}
+            </nav>
+          </div>
+          <div className="flex items-center gap-2">
             <div
               style={{
                 width: "1px",
@@ -616,6 +627,17 @@ export default function Home() {
                 margin: "0 4px",
               }}
             />
+            {!showUploadUI && (
+              <button
+                onClick={() => {
+                  setIsCompareMode((v) => !v);
+                  setDividerPos(50);
+                }}
+                className={`flex h-7 w-7 items-center justify-center rounded transition-all duration-200 hover:bg-white/[0.07] ${isCompareMode ? "text-white/90" : "text-white/35 hover:text-white/70"}`}
+                title="Compare before/after">
+                <Columns2 className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               onClick={handleReset}
               className="flex h-7 w-7 items-center justify-center rounded text-white/35 transition-all duration-200 hover:bg-white/[0.07] hover:text-white/70"
@@ -636,7 +658,7 @@ export default function Home() {
             )}
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="ml-1 flex items-center gap-2 px-3 py-1.5 text-[11px] font-medium tracking-[0.1em] text-white/50 transition-all hover:text-white/80 md:hidden"
+              className="ml-1 flex items-center gap-2 px-3 py-1.5 text-[11px] font-medium tracking-widest text-white/50 transition-all hover:text-white/80 md:hidden"
               style={{
                 border: "1px solid rgba(255,255,255,0.12)",
                 borderRadius: "3px",
@@ -877,7 +899,7 @@ export default function Home() {
 
       {/* GLASS CONTROLS PANEL — desktop flex sibling */}
       <div
-        className="hidden w-[272px] flex-col md:flex"
+        className="hidden w-68 flex-col md:flex"
         style={{
           background:
             "linear-gradient(160deg, rgba(20,20,26,0.99) 0%, rgba(16,16,22,0.99) 60%, rgba(13,13,18,1) 100%)",
@@ -932,7 +954,7 @@ export default function Home() {
             </span>
           </div>
           <span
-            className="max-w-[110px] truncate text-[11px] tracking-wide"
+            className="max-w-27.5 truncate text-[11px] tracking-wide"
             style={{ color: "rgba(255,255,255,0.28)" }}>
             {fileName || "-"}
           </span>
