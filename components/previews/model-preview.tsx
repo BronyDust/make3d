@@ -210,7 +210,7 @@ const PCSS_SHADOW_SAMPLES = 17;
 const SHADOW_SOFTNESS_DEBOUNCE_MS = 300;
 
 // Store softness 0–1 → PCSS penumbra size: 0 keeps a crisp contact edge,
-// 1 is a very wide fade. Must match code-export.tsx
+// 1 is a very wide fade
 export const shadowSoftnessToSize = (softness: number) => 2 + softness * 58;
 
 // Shared by the main viewport and the crop modal so both stay WYSIWYG.

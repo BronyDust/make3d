@@ -19,6 +19,12 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuShortcut,
+  DropdownMenuPortal,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
 } from "@/components/ui/dropdown-menu";
 import { motion, AnimatePresence } from "framer-motion";
 import { AsteriskIcon } from "@/components/ui/icons";
@@ -48,10 +54,13 @@ import { memoryManager } from "@/lib/memory-manager";
 import { ModelPreview } from "@/components/previews/model-preview";
 import { EditManagers } from "@/components/edit/edit-managers";
 import { MinimalControls } from "@/components/edit/minimal-controls";
-import { MinimalExport } from "@/components/edit/minimal-export";
 import { TimelinePanel } from "@/components/edit/timeline-panel";
-import { CodeExport } from "@/components/edit/code-export";
 import { AsciiOverlay } from "@/components/edit/ascii-overlay";
+import { useExportActions } from "@/lib/use-export-actions";
+import { buildSceneHTML } from "@/lib/scene-html";
+import { CropModal } from "@/components/modals/crop-modal";
+import { VideoResultModal } from "@/components/modals/video-result-modal";
+import { EmbedModal } from "@/components/modals/embed-modal";
 
 const isSafari = (): boolean => {
   if (typeof window === "undefined") return false;
@@ -196,12 +205,15 @@ export default function Home() {
   const [isClientMounted, setIsClientMounted] = useState(false);
   // Desktop settings panel collapsed to a narrow right-edge strip
   const [settingsCollapsed, setSettingsCollapsed] = useState(false);
+  // Keyframe timeline visibility
+  const [timelineVisible, setTimelineVisible] = useState(true);
+  // Get Embed modal (File menu)
+  const [embedModalOpen, setEmbedModalOpen] = useState(false);
 
-  // Toggle the settings panel with W (ц for the Russian layout)
+  // Toggle panels with W (settings) and T (keyframes); ц/е for the
+  // Russian layout
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "w" && e.key !== "W" && e.key !== "ц" && e.key !== "Ц")
-        return;
       const t = e.target as HTMLElement | null;
       if (
         t &&
@@ -211,7 +223,11 @@ export default function Home() {
           t.isContentEditable)
       )
         return;
-      setSettingsCollapsed((c) => !c);
+      if (e.key === "w" || e.key === "W" || e.key === "ц" || e.key === "Ц") {
+        setSettingsCollapsed((c) => !c);
+      } else if (e.key === "t" || e.key === "T" || e.key === "е" || e.key === "Е") {
+        setTimelineVisible((v) => !v);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -246,6 +262,24 @@ export default function Home() {
 
   const svgData = useEditorStore((state) => state.svgData);
   const fileName = useEditorStore((state) => state.fileName);
+  const exportActions = useExportActions(fileName, modelGroupRef);
+
+  // File → Get HTML: download the standalone scene HTML
+  const handleDownloadHtml = () => {
+    const code = buildSceneHTML();
+    if (!code) {
+      toast.error("LOAD AN SVG FIRST");
+      return;
+    }
+    const blob = new Blob([code], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "make3d-scene.html";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("HTML DOWNLOADED");
+  };
   const svgProcessingError = useEditorStore(
     (state) => state.svgProcessingError,
   );
@@ -656,6 +690,77 @@ export default function Home() {
                     onSelect={() => openProjectInputRef.current?.click()}>
                     Open
                   </DropdownMenuItem>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger
+                      className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                      Export Image
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuPortal>
+                      <DropdownMenuSubContent align="start">
+                        <DropdownMenuItem
+                          className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                          onSelect={exportActions.handlePngExport}>
+                          PNG
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                          onSelect={() => exportActions.setCropModalOpen(true)}>
+                          Crop
+                        </DropdownMenuItem>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuPortal>
+                  </DropdownMenuSub>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger
+                      className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                      Export Video
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuPortal>
+                      <DropdownMenuSubContent align="start">
+                        <DropdownMenuItem
+                          disabled={exportActions.isRendering}
+                          className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                          onSelect={exportActions.handleVideoExport}>
+                          WEBM 30FPS
+                        </DropdownMenuItem>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuPortal>
+                  </DropdownMenuSub>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger
+                      className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                      Export Model
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuPortal>
+                      <DropdownMenuSubContent align="start">
+                        <DropdownMenuItem
+                          className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                          onSelect={() => exportActions.handle3DExport("stl")}>
+                          STL
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                          onSelect={() => exportActions.handle3DExport("glb")}>
+                          GLB
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                          onSelect={() => exportActions.handle3DExport("gltf")}>
+                          GLTF
+                        </DropdownMenuItem>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuPortal>
+                  </DropdownMenuSub>
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={() => setEmbedModalOpen(true)}>
+                    Get Embed
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={handleDownloadHtml}>
+                    Get HTML
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               {!showUploadUI && (
@@ -677,6 +782,32 @@ export default function Home() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="flex items-center gap-1 text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
+                    title="View menu">
+                    View
+                    <ChevronDown className="h-3 w-3 opacity-60" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuCheckboxItem
+                    checked={timelineVisible}
+                    onCheckedChange={() => setTimelineVisible((v) => !v)}
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                    Keyframes
+                    <DropdownMenuShortcut>T</DropdownMenuShortcut>
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={!settingsCollapsed}
+                    onCheckedChange={() => setSettingsCollapsed((c) => !c)}
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                    Render
+                    <DropdownMenuShortcut>W</DropdownMenuShortcut>
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -965,7 +1096,7 @@ export default function Home() {
         </div>
 
         {/* Keyframe timeline below the viewport (not overlapping it) */}
-        {svgData && !svgProcessingError && <TimelinePanel />}
+        {svgData && !svgProcessingError && timelineVisible && <TimelinePanel />}
       </div>
 
       {/* GLASS CONTROLS PANEL — desktop flex sibling */}
@@ -1073,19 +1204,6 @@ export default function Home() {
             onSectionChange={setActiveSection}
           />
         </div>
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}>
-          <MinimalExport
-            fileName={fileName}
-            modelGroupRef={modelGroupRef}
-            canvasRef={canvasRef}
-            activeSection={activeSection}
-            onSectionChange={setActiveSection}
-          />
-          <CodeExport
-            activeSection={activeSection}
-            onSectionChange={setActiveSection}
-          />
-        </div>
           </>
         )}
       </div>
@@ -1174,25 +1292,22 @@ export default function Home() {
                   onSectionChange={setActiveSection}
                 />
               </div>
-              <div
-                className="shrink-0"
-                style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}>
-                <MinimalExport
-                  fileName={fileName}
-                  modelGroupRef={modelGroupRef}
-                  canvasRef={canvasRef}
-                  activeSection={activeSection}
-                  onSectionChange={setActiveSection}
-                />
-                <CodeExport
-                  activeSection={activeSection}
-                  onSectionChange={setActiveSection}
-                />
-              </div>
             </motion.div>
           </>
         )}
       </AnimatePresence>
+
+      {/* Export modals (triggered from the File menu) */}
+      <CropModal
+        open={exportActions.cropModalOpen}
+        onClose={() => exportActions.setCropModalOpen(false)}
+        fileName={fileName}
+      />
+      <VideoResultModal />
+      <EmbedModal
+        open={embedModalOpen}
+        onClose={() => setEmbedModalOpen(false)}
+      />
     </main>
   );
 }

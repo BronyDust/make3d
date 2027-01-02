@@ -1,7 +1,5 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Code2, Copy, Check, ChevronDown } from "lucide-react";
 import { useEditorStore } from "@/lib/store";
 import { pcssShadowGLSL } from "@/lib/shadow-pcss";
 import { shadowSoftnessToSize } from "@/components/previews/model-preview";
@@ -9,22 +7,6 @@ import { shadowSoftnessToSize } from "@/components/previews/model-preview";
 // Must match model-preview.tsx
 const PCSS_SHADOW_SAMPLES = 17;
 import { LIGHT_DIFFUSION_EXPORT } from "@/lib/light-diffusion";
-import { toast } from "sonner";
-
-function AnimatedSection({
-  isOpen,
-  children,
-}: {
-  isOpen: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      className={`grid transition-all duration-300 ease-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
-      <div className="overflow-hidden">{children}</div>
-    </div>
-  );
-}
 
 interface CodeOpts {
   svgData: string;
@@ -486,277 +468,57 @@ const clock = new THREE.Clock();
 </html>`;
 }
 
-export function CodeExport({
-  activeSection,
-  onSectionChange,
-}: {
-  activeSection: string | null;
-  onSectionChange: (section: string | null) => void;
-}) {
-  const isOpen = activeSection === "code";
-  const [copied, setCopied] = useState(false);
 
-  const svgData = useEditorStore((s) => s.svgData);
-  const depth = useEditorStore((s) => s.depth);
-  const bevelEnabled = useEditorStore((s) => s.bevelEnabled);
-  const bevelThickness = useEditorStore((s) => s.bevelThickness);
-  const bevelSize = useEditorStore((s) => s.bevelSize);
-  const bevelSegments = useEditorStore((s) => s.bevelSegments);
-  const roughness = useEditorStore((s) => s.roughness);
-  const metalness = useEditorStore((s) => s.metalness);
-  const clearcoat = useEditorStore((s) => s.clearcoat);
-  const transmission = useEditorStore((s) => s.transmission);
-  const envMapIntensity = useEditorStore((s) => s.envMapIntensity);
-  const useCustomColor = useEditorStore((s) => s.useCustomColor);
-  const customColor = useEditorStore((s) => s.customColor);
-  const backgroundColor = useEditorStore((s) => s.backgroundColor);
-  const useBloom = useEditorStore((s) => s.useBloom);
-  const bloomIntensity = useEditorStore((s) => s.bloomIntensity);
+// Collect the current scene state from the store and build the
+// standalone Three.js HTML document
+export function buildSceneHTML(): string | null {
+  const s = useEditorStore.getState();
+  if (!s.svgData) return null;
 
-  // New state
-  const lightColor = useEditorStore((s) => s.lightColor);
-  const lightIntensity = useEditorStore((s) => s.lightIntensity);
-  const lightDistance = useEditorStore((s) => s.lightDistance);
-  const lightOffsetX = useEditorStore((s) => s.lightOffsetX);
-  const lightOffsetY = useEditorStore((s) => s.lightOffsetY);
-  const lightRenderShadows = useEditorStore((s) => s.lightRenderShadows);
-  const lightDiffusion = useEditorStore((s) => s.lightDiffusion);
-  const lightShadowSoftness = useEditorStore((s) => s.lightShadowSoftness);
-  const effectType = useEditorStore((s) => s.effectType);
-  const asciiSize = useEditorStore((s) => s.asciiSize);
-  const asciiBrightness = useEditorStore((s) => s.asciiBrightness);
-  const asciiSpacing = useEditorStore((s) => s.asciiSpacing);
-  const asciiShape = useEditorStore((s) => s.asciiShape);
-  const asciiColorMode = useEditorStore((s) => s.asciiColorMode);
-  const ppBloomEnabled = useEditorStore((s) => s.ppBloomEnabled);
-  const ppBloomStrength = useEditorStore((s) => s.ppBloomStrength);
-  const ppChromaticEnabled = useEditorStore((s) => s.ppChromaticEnabled);
-  const ppChromaticOffset = useEditorStore((s) => s.ppChromaticOffset);
-  const ppFilmEnabled = useEditorStore((s) => s.ppFilmEnabled);
-  const ppFilmIntensity = useEditorStore((s) => s.ppFilmIntensity);
-  const exposure = useEditorStore((s) => s.exposure);
-  const contrast = useEditorStore((s) => s.contrast);
-  const saturation = useEditorStore((s) => s.saturation);
-  const cameraFov = useEditorStore((s) => s.cameraFov);
-  const sceneGridEnabled = useEditorStore((s) => s.sceneGridEnabled);
-  const positionOffsetX = useEditorStore((s) => s.positionOffsetX);
-  const positionOffsetY = useEditorStore((s) => s.positionOffsetY);
-  const positionOffsetZ = useEditorStore((s) => s.positionOffsetZ);
-
-  const code = useMemo(() => {
-    if (!svgData) return null;
-    return generateHTML({
-      svgData,
-      depth,
-      bevelEnabled,
-      bevelThickness,
-      bevelSize,
-      bevelSegments,
-      roughness,
-      metalness,
-      clearcoat,
-      transmission,
-      envMapIntensity,
-      useCustomColor,
-      customColor,
-      backgroundColor,
-      useBloom,
-      bloomIntensity,
-      lightColor,
-      lightIntensity,
-      lightDistance,
-      lightOffsetX,
-      lightOffsetY,
-      lightRenderShadows,
-      lightDiffusion,
-      lightShadowSoftness,
-      effectType,
-      asciiSize,
-      asciiBrightness,
-      asciiSpacing,
-      asciiShape,
-      asciiColorMode,
-      ppBloomEnabled,
-      ppBloomStrength,
-      ppChromaticEnabled,
-      ppChromaticOffset,
-      ppFilmEnabled,
-      ppFilmIntensity,
-      exposure,
-      contrast,
-      saturation,
-      cameraFov,
-      sceneGridEnabled,
-      positionOffsetX,
-      positionOffsetY,
-      positionOffsetZ,
-    });
-  }, [
-    svgData,
-    depth,
-    bevelEnabled,
-    bevelThickness,
-    bevelSize,
-    bevelSegments,
-    roughness,
-    metalness,
-    clearcoat,
-    transmission,
-    envMapIntensity,
-    useCustomColor,
-    customColor,
-    backgroundColor,
-    useBloom,
-    bloomIntensity,
-    lightColor,
-    lightIntensity,
-    lightDistance,
-    lightOffsetX,
-    lightOffsetY,
-    lightRenderShadows,
-    lightDiffusion,
-    lightShadowSoftness,
-    effectType,
-    asciiSize,
-    asciiBrightness,
-    asciiSpacing,
-    asciiShape,
-    asciiColorMode,
-    ppBloomEnabled,
-    ppBloomStrength,
-    ppChromaticEnabled,
-    ppChromaticOffset,
-    ppFilmEnabled,
-    ppFilmIntensity,
-    exposure,
-    contrast,
-    saturation,
-    cameraFov,
-    sceneGridEnabled,
-    positionOffsetX,
-    positionOffsetY,
-    positionOffsetZ,
-  ]);
-
-  const handleCopy = async () => {
-    if (!code) return;
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      toast.success("CODE COPIED");
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      toast.error("COPY FAILED");
-    }
-  };
-
-  const handleDownload = () => {
-    if (!code) return;
-    const blob = new Blob([code], { type: "text/html" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "make3d-scene.html";
-    a.click();
-    URL.revokeObjectURL(url);
-    toast.success("HTML DOWNLOADED");
-  };
-
-  // Don't render section at all when no SVG is loaded
-  if (!svgData) return null;
-
-  return (
-    <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-      {/* Header toggle */}
-      <button
-        onClick={() => onSectionChange(isOpen ? null : "code")}
-        className="flex w-full items-center justify-between px-4 py-3 font-mono uppercase transition-all duration-200 hover:bg-white/[0.03]">
-        <div className="flex items-center gap-2">
-          <Code2 className="h-4 w-4 text-white/30" />
-          <span
-            className={`text-[13px] font-medium tracking-[0.08em] transition-colors ${isOpen ? "text-white" : "text-white/55"}`}>
-            GET CODE
-          </span>
-        </div>
-        <ChevronDown
-          className={`h-4 w-4 transition-all duration-300 ${isOpen ? "rotate-180 text-white/60" : "text-white/30"}`}
-        />
-      </button>
-
-      <AnimatedSection isOpen={isOpen}>
-        <div
-          className="px-3 pt-1 pb-4 font-mono"
-          style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-          <p className="mb-3 text-[11px] leading-relaxed tracking-[0.05em] text-white/35 uppercase">
-            Live Three.js HTML · save as{" "}
-            <span className="text-white/55">.html</span> · open in any browser
-          </p>
-
-          {/* Code block */}
-          <div
-            className="relative rounded-sm"
-            style={{
-              background: "rgba(0,0,0,0.5)",
-              border: "1px solid rgba(255,255,255,0.08)",
-            }}>
-            {/* Action buttons */}
-            <div className="absolute top-2 right-2 z-10 flex gap-1.5">
-              <button
-                onClick={handleDownload}
-                className="flex items-center gap-1.5 rounded-sm px-2 py-1 text-[11px] font-medium tracking-[0.06em] transition-all duration-200"
-                style={{
-                  background: "rgba(255,255,255,0.07)",
-                  border: "1px solid rgba(255,255,255,0.12)",
-                  color: "rgba(255,255,255,0.5)",
-                }}>
-                .HTML
-              </button>
-              <button
-                onClick={handleCopy}
-                className="flex items-center gap-1.5 rounded-sm px-2 py-1 text-[11px] font-medium tracking-[0.06em] transition-all duration-200"
-                style={{
-                  background: copied
-                    ? "rgba(255,255,255,0.15)"
-                    : "rgba(255,255,255,0.07)",
-                  border: copied
-                    ? "1px solid rgba(255,255,255,0.4)"
-                    : "1px solid rgba(255,255,255,0.12)",
-                  color: copied
-                    ? "rgba(255,255,255,0.9)"
-                    : "rgba(255,255,255,0.4)",
-                }}>
-                {copied ? (
-                  <Check className="h-3 w-3" />
-                ) : (
-                  <Copy className="h-3 w-3" />
-                )}
-                {copied ? "COPIED" : "COPY"}
-              </button>
-            </div>
-
-            {/* Scrollable preview */}
-            <pre
-              className="overflow-auto text-[9.5px] leading-[1.6] text-white/50"
-              style={{
-                padding: "12px 12px 12px 12px",
-                paddingTop: "38px",
-                maxHeight: "320px",
-                scrollbarWidth: "thin",
-                scrollbarColor: "rgba(255,255,255,0.1) transparent",
-                whiteSpace: "pre",
-                fontFamily:
-                  "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
-              }}>
-              {code}
-            </pre>
-          </div>
-
-          <p className="mt-2.5 text-[9.5px] leading-relaxed tracking-[0.06em] text-white/20 uppercase">
-            Updates live · no npm needed · uses CDN Three.js · open in any
-            browser
-          </p>
-        </div>
-      </AnimatedSection>
-    </div>
-  );
+  return generateHTML({
+    svgData: s.svgData,
+    depth: s.depth,
+    bevelEnabled: s.bevelEnabled,
+    bevelThickness: s.bevelThickness,
+    bevelSize: s.bevelSize,
+    bevelSegments: s.bevelSegments,
+    roughness: s.roughness,
+    metalness: s.metalness,
+    clearcoat: s.clearcoat,
+    transmission: s.transmission,
+    envMapIntensity: s.envMapIntensity,
+    useCustomColor: s.useCustomColor,
+    customColor: s.customColor,
+    backgroundColor: s.backgroundColor,
+    useBloom: s.useBloom,
+    bloomIntensity: s.bloomIntensity,
+    lightColor: s.lightColor,
+    lightIntensity: s.lightIntensity,
+    lightDistance: s.lightDistance,
+    lightOffsetX: s.lightOffsetX,
+    lightOffsetY: s.lightOffsetY,
+    lightRenderShadows: s.lightRenderShadows,
+    lightDiffusion: s.lightDiffusion,
+    lightShadowSoftness: s.lightShadowSoftness,
+    effectType: s.effectType,
+    asciiSize: s.asciiSize,
+    asciiBrightness: s.asciiBrightness,
+    asciiSpacing: s.asciiSpacing,
+    asciiShape: s.asciiShape,
+    asciiColorMode: s.asciiColorMode,
+    ppBloomEnabled: s.ppBloomEnabled,
+    ppBloomStrength: s.ppBloomStrength,
+    ppChromaticEnabled: s.ppChromaticEnabled,
+    ppChromaticOffset: s.ppChromaticOffset,
+    ppFilmEnabled: s.ppFilmEnabled,
+    ppFilmIntensity: s.ppFilmIntensity,
+    exposure: s.exposure,
+    contrast: s.contrast,
+    saturation: s.saturation,
+    cameraFov: s.cameraFov,
+    sceneGridEnabled: s.sceneGridEnabled,
+    positionOffsetX: s.positionOffsetX,
+    positionOffsetY: s.positionOffsetY,
+    positionOffsetZ: s.positionOffsetZ,
+  });
 }
