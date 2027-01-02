@@ -194,6 +194,28 @@ function LoadingOverlay({
 
 export default function Home() {
   const [isClientMounted, setIsClientMounted] = useState(false);
+  // Desktop settings panel collapsed to a narrow right-edge strip
+  const [settingsCollapsed, setSettingsCollapsed] = useState(false);
+
+  // Toggle the settings panel with W (ц for the Russian layout)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "w" && e.key !== "W" && e.key !== "ц" && e.key !== "Ц")
+        return;
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      )
+        return;
+      setSettingsCollapsed((c) => !c);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   const [activeSection, setActiveSection] = useState<string | null>("geometry");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showSafariWarning, setShowSafariWarning] = useState(false);
@@ -508,7 +530,7 @@ export default function Home() {
 
   return (
     <main
-      className="flex h-dvh w-full flex-col font-mono text-[14px] tracking-wide text-white uppercase md:flex-row"
+      className="relative flex h-dvh w-full flex-col font-mono text-[14px] tracking-wide text-white uppercase md:flex-row"
       style={{ background: "#0d0d0f" }}>
       <EditManagers />
 
@@ -555,7 +577,7 @@ export default function Home() {
       />
 
       {/* PREVIEW PANEL */}
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Header */}
         <div
           className="flex h-11 shrink-0 items-center justify-between px-5"
@@ -872,11 +894,6 @@ export default function Home() {
               {/* ASCII effect overlay - real-time canvas samples WebGL canvas */}
               <AsciiOverlay sourceCanvasRef={canvasRef} />
 
-              {/* Keyframe timeline docked to the bottom of the viewport */}
-              <div className="absolute right-0 bottom-0 left-0 z-20">
-                <TimelinePanel />
-              </div>
-
               {isCompareMode && svgDataUrl && (
                 <>
                   {/* Before: flat SVG clipped to left of divider */}
@@ -946,18 +963,56 @@ export default function Home() {
             </div>
           )}
         </div>
+
+        {/* Keyframe timeline below the viewport (not overlapping it) */}
+        {svgData && !svgProcessingError && <TimelinePanel />}
       </div>
 
       {/* GLASS CONTROLS PANEL — desktop flex sibling */}
       <div
-        className="hidden w-68 flex-col md:flex"
+        className={`hidden flex-col bg-[#0d0d12] md:flex ${
+          settingsCollapsed ? "w-9" : "w-68"
+        }`}
         style={{
-          background:
-            "linear-gradient(160deg, rgba(20,20,26,0.99) 0%, rgba(16,16,22,0.99) 60%, rgba(13,13,18,1) 100%)",
           borderLeft: "1px solid rgba(255,255,255,0.08)",
-          boxShadow:
-            "-8px 0 32px rgba(0,0,0,0.5), inset 1px 0 0 rgba(255,255,255,0.04)",
+          boxShadow: "inset 1px 0 0 rgba(255,255,255,0.04)",
         }}>
+        {/* Collapsed: narrow vertical strip with just the expand toggle,
+            mirroring the timeline's collapse control */}
+        {settingsCollapsed ? (
+          <button
+            onClick={() => setSettingsCollapsed(false)}
+            className="flex h-9 w-full items-center justify-center text-white/40 transition-colors hover:text-white/80"
+            title="Show settings (W)">
+            <ChevronLeft size={14} />
+          </button>
+        ) : (
+          <>
+        {/* Top shimmer line */}
+        <div
+          style={{
+            height: "1px",
+            flexShrink: 0,
+            background:
+              "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.14) 30%, rgba(255,255,255,0.07) 70%, transparent 100%)",
+          }}
+        />
+        {/* Panel header */}
+        <div
+          className="flex h-10 shrink-0 items-center justify-between px-4"
+          style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+          <button
+            onClick={() => setSettingsCollapsed(true)}
+            className="text-white/40 transition-colors hover:text-white/80"
+            title="Hide settings (W)">
+            <ChevronRight size={14} />
+          </button>
+          <span
+            className="max-w-27.5 truncate text-[11px] tracking-wide"
+            style={{ color: "rgba(255,255,255,0.28)" }}>
+            {fileName || "-"}
+          </span>
+        </div>
         {/* Top shimmer line */}
         <div
           style={{
@@ -1031,6 +1086,8 @@ export default function Home() {
             onSectionChange={setActiveSection}
           />
         </div>
+          </>
+        )}
       </div>
 
       {/* CONTROLS PANEL - Mobile Overlay */}

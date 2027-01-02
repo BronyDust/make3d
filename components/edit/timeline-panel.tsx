@@ -342,7 +342,7 @@ export function TimelinePanel() {
   };
 
   return (
-    <div className="border-t border-white/[0.08] bg-black/85 backdrop-blur-xl">
+    <div className="min-w-0 overflow-hidden border-t border-white/[0.08] bg-[#0d0d12]">
       {/* Transport bar */}
       <div className="flex items-center gap-3 px-3 py-2">
         <button
@@ -412,8 +412,8 @@ export function TimelinePanel() {
           ref={zoneRef}
           className="flex h-[300px] border-t border-white/[0.07]">
           {/* Left pane: parameter labels — no background of its own: the
-              panel root already paints the blurred glass across the whole
-              section (a second translucent layer here would double-darken),
+              panel root already paints the solid background across the whole
+              section (a second layer here would double-darken),
               and keyframes never render under it because the panes are
               separate siblings, not sticky overlays */}
           <div
@@ -497,9 +497,8 @@ export function TimelinePanel() {
         </div>
       )}
 
-      {/* Duration settings modal — portaled to body: the panel's
-          backdrop-filter makes it the containing block for position:fixed,
-          which would pin the modal to the panel instead of the viewport */}
+      {/* Duration settings modal — portaled to body so position:fixed
+          pins to the viewport, not to any transformed ancestor */}
       {durationOpen &&
         createPortal(
           <div className="fixed inset-0 z-50 flex items-center justify-center">
