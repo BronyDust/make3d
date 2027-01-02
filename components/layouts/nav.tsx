@@ -5,6 +5,7 @@ import { ModeToggle } from "@/components/ui/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Star } from "lucide-react";
 import { GitHubIcon } from "@/components/ui/icons";
+import { TheSolLogo } from "@/components/ui/thesol-logo";
 import Link from "next/link";
 import { AnimatedNumber } from "@/components/ui/animated-numbers";
 import { useEffect, useState } from "react";
@@ -40,6 +41,18 @@ export default function Nav() {
         variants={staggeredItemVariants}
         style={{ willChange: "transform" }}>
         <Logo className="text-primary h-8 w-8" />
+
+        <Link
+          href="https://thesol.ru"
+          target="_blank"
+          rel="noopener noreferrer">
+          <Button
+            className="flex h-8 w-fit items-center gap-1.5 rounded-sm text-[13px]"
+            style={{ backgroundColor: "#e81c4f" }}>
+            <span>Powered by</span>
+            <TheSolLogo size={16} />
+          </Button>
+        </Link>
       </motion.div>
 
       <motion.div

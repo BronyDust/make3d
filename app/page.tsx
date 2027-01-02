@@ -1,6 +1,13 @@
 "use client";
 
-import { useRef, useEffect, useState, useCallback, useMemo } from "react";
+import {
+  useRef,
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import type * as THREE from "three";
 import { toast } from "sonner";
 import {
@@ -12,9 +19,23 @@ import {
   ChevronRight,
   Columns2,
   LoaderCircle,
+  ChevronDown,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuShortcut,
+  DropdownMenuPortal,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
+} from "@/components/ui/dropdown-menu";
 import { motion, AnimatePresence } from "framer-motion";
 import { AsteriskIcon } from "@/components/ui/icons";
+import { TheSolLogo } from "@/components/ui/thesol-logo";
 import { sanitizeSvgForPreview, isValidSvg } from "@/lib/svg-sanitizer";
 import {
   PROJECT_FILE_EXTENSION,
@@ -40,16 +61,27 @@ import { memoryManager } from "@/lib/memory-manager";
 import { ModelPreview } from "@/components/previews/model-preview";
 import { EditManagers } from "@/components/edit/edit-managers";
 import { MinimalControls } from "@/components/edit/minimal-controls";
-import { MinimalExport } from "@/components/edit/minimal-export";
 import { TimelinePanel } from "@/components/edit/timeline-panel";
-import { CodeExport } from "@/components/edit/code-export";
 import { AsciiOverlay } from "@/components/edit/ascii-overlay";
+import { useExportActions } from "@/lib/use-export-actions";
+import { buildSceneHTML } from "@/lib/scene-html";
+import { CropModal } from "@/components/modals/crop-modal";
+import { VideoResultModal } from "@/components/modals/video-result-modal";
+import { EmbedModal } from "@/components/modals/embed-modal";
+import { CreditsModal, LicenseModal } from "@/components/modals/about-modals";
 
 const isSafari = (): boolean => {
   if (typeof window === "undefined") return false;
   const ua = window.navigator.userAgent;
   return /Safari/.test(ua) && !/Chrome/.test(ua) && !/Edge/.test(ua);
 };
+
+const PHASES = [
+  "PARSING VECTORS",
+  "EXTRUDING GEOMETRY",
+  "APPLYING MATERIAL",
+  "FINALISING",
+];
 
 function LoadingOverlay({
   svgContent,
@@ -59,14 +91,8 @@ function LoadingOverlay({
   bg: string;
 }) {
   const [phase, setPhase] = useState(0);
-  const phases = [
-    "PARSING VECTORS",
-    "EXTRUDING GEOMETRY",
-    "APPLYING MATERIAL",
-    "FINALISING",
-  ];
   useEffect(() => {
-    const t = setInterval(() => setPhase((p) => (p + 1) % phases.length), 700);
+    const t = setInterval(() => setPhase((p) => (p + 1) % PHASES.length), 700);
     return () => clearInterval(t);
   }, []);
 
@@ -159,7 +185,7 @@ function LoadingOverlay({
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.25 }}
             className="text-[11px] tracking-[0.22em] text-white/35">
-            {phases[phase]}
+            {PHASES[phase]}
           </motion.p>
         </AnimatePresence>
 
@@ -184,11 +210,60 @@ function LoadingOverlay({
   );
 }
 
+// Stable no-op subscription for useSyncExternalStore-based client detection
+const subscribeNoop = () => () => {};
+
 export default function Home() {
-  const [isClientMounted, setIsClientMounted] = useState(false);
+  // Hydration-safe client detection without setState-in-effect: server
+  // snapshot is false, client snapshot is true
+  const isClientMounted = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+  // Desktop settings panel collapsed to a narrow right-edge strip
+  const [settingsCollapsed, setSettingsCollapsed] = useState(false);
+  // Keyframe timeline visibility
+  const [timelineVisible, setTimelineVisible] = useState(true);
+  // Get Embed modal (File menu)
+  const [embedModalOpen, setEmbedModalOpen] = useState(false);
+  const [licenseModalOpen, setLicenseModalOpen] = useState(false);
+  const [creditsModalOpen, setCreditsModalOpen] = useState(false);
+
+  // Toggle panels with W (settings) and T (keyframes); ц/е for the
+  // Russian layout
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.tagName === "INPUT" ||
+          t.tagName === "TEXTAREA" ||
+          t.tagName === "SELECT" ||
+          t.isContentEditable)
+      )
+        return;
+      if (e.key === "w" || e.key === "W" || e.key === "ц" || e.key === "Ц") {
+        setSettingsCollapsed((c) => !c);
+      } else if (
+        e.key === "t" ||
+        e.key === "T" ||
+        e.key === "е" ||
+        e.key === "Е"
+      ) {
+        setTimelineVisible((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   const [activeSection, setActiveSection] = useState<string | null>("geometry");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [showSafariWarning, setShowSafariWarning] = useState(false);
+  const showSafariWarning = useSyncExternalStore(
+    subscribeNoop,
+    isSafari,
+    () => false,
+  );
   const [safariDismissed, setSafariDismissed] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [svgPreviewContent, setSvgPreviewContent] = useState<string | null>(
@@ -197,10 +272,6 @@ export default function Home() {
   const [isCompareMode, setIsCompareMode] = useState(false);
   const [dividerPos, setDividerPos] = useState(50);
 
-  // Loading overlay state
-  const [overlayVisible, setOverlayVisible] = useState(false);
-  const [overlayExiting, setOverlayExiting] = useState(false);
-  const prevSvgRef = useRef<string | null>(null);
   const overlayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -216,6 +287,40 @@ export default function Home() {
 
   const svgData = useEditorStore((state) => state.svgData);
   const fileName = useEditorStore((state) => state.fileName);
+
+  // Overlay visibility tracks the arrived SVG. New/removed data is detected
+  // during render (the documented "adjust state when props change" pattern)
+  // instead of synchronously inside an effect
+  const [overlay, setOverlay] = useState<{
+    data: string | null;
+    visible: boolean;
+    exiting: boolean;
+  }>(() => ({ data: svgData, visible: false, exiting: false }));
+  if (overlay.data !== svgData) {
+    setOverlay(
+      svgData
+        ? { data: svgData, visible: true, exiting: false }
+        : { data: svgData, visible: false, exiting: false },
+    );
+  }
+  const exportActions = useExportActions(fileName, modelGroupRef);
+
+  // File → Get HTML: download the standalone scene HTML
+  const handleDownloadHtml = () => {
+    const code = buildSceneHTML();
+    if (!code) {
+      toast.error("LOAD AN SVG FIRST");
+      return;
+    }
+    const blob = new Blob([code], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "make3d-scene.html";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("HTML DOWNLOADED");
+  };
   const svgProcessingError = useEditorStore(
     (state) => state.svgProcessingError,
   );
@@ -363,9 +468,6 @@ export default function Home() {
   }, [svgData, processFile, processSvgContent]);
 
   useEffect(() => {
-    setIsClientMounted(true);
-    setShowSafariWarning(isSafari());
-
     const modelGroup = modelGroupRef.current;
     const model = modelRef.current;
     if (modelGroup) memoryManager.track(modelGroup);
@@ -412,29 +514,21 @@ export default function Home() {
     };
   }, [svgData]);
 
-  // Show loading overlay whenever a new SVG arrives
+  // Show SVG preview for 2.6s minimum, then fade the overlay out
   useEffect(() => {
-    if (svgData && svgData !== prevSvgRef.current) {
-      prevSvgRef.current = svgData;
-      if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
-      setOverlayExiting(false);
-      setOverlayVisible(true);
-      // Show SVG preview for 2.6s minimum, then fade out
-      overlayTimerRef.current = setTimeout(() => {
-        setOverlayExiting(true);
-        setTimeout(() => setOverlayVisible(false), 650);
-      }, 2600);
-    }
-    if (!svgData) {
-      if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
-      setOverlayVisible(false);
-      setOverlayExiting(false);
-      prevSvgRef.current = null;
-    }
+    if (!overlay.visible) return;
+    if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
+    overlayTimerRef.current = setTimeout(() => {
+      setOverlay((o) => ({ ...o, exiting: true }));
+      overlayTimerRef.current = setTimeout(
+        () => setOverlay((o) => ({ ...o, visible: false })),
+        650,
+      );
+    }, 2600);
     return () => {
       if (overlayTimerRef.current) clearTimeout(overlayTimerRef.current);
     };
-  }, [svgData]);
+  }, [overlay.visible, overlay.exiting]);
 
   const handleReset = () => {
     resetEditor();
@@ -500,7 +594,7 @@ export default function Home() {
 
   return (
     <main
-      className="flex h-dvh w-full flex-col font-mono text-[14px] tracking-wide text-white uppercase md:flex-row"
+      className="relative flex h-dvh w-full flex-col font-mono text-[14px] tracking-wide text-white uppercase md:flex-row"
       style={{ background: "#0d0d0f" }}>
       <EditManagers />
 
@@ -547,7 +641,7 @@ export default function Home() {
       />
 
       {/* PREVIEW PANEL */}
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Header */}
         <div
           className="flex h-11 shrink-0 items-center justify-between px-5"
@@ -594,28 +688,186 @@ export default function Home() {
                 3D
               </span>
             </span>
-            {/* Menu-style buttons — like File/View in desktop apps */}
+            <a
+              href="https://thesol.ru"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-3 flex h-6 items-center gap-1.5 rounded-sm px-2 text-[11px] font-medium tracking-[0.08em] transition-opacity duration-200 hover:opacity-80"
+              style={{ color: "#e81c4f" }}
+              title="thesol.ru">
+              <span>Powered by</span>
+              <TheSolLogo size={12} />
+            </a>
+            {/* Menu-style dropdowns — like File/View in desktop apps */}
             <nav className="ml-4 flex items-center gap-4">
-              <button
-                onClick={handleSaveProject}
-                className="text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
-                title="Save project">
-                Save
-              </button>
-              <button
-                onClick={() => openProjectInputRef.current?.click()}
-                className="text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
-                title="Open project">
-                Open
-              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="flex items-center gap-1 text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
+                    title="File menu">
+                    File
+                    <ChevronDown className="h-3 w-3 opacity-60" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={handleSaveProject}>
+                    Save
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={() => openProjectInputRef.current?.click()}>
+                    Open
+                  </DropdownMenuItem>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                      Export Image
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuPortal>
+                      <DropdownMenuSubContent align="start">
+                        <DropdownMenuItem
+                          className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                          onSelect={exportActions.handlePngExport}>
+                          PNG
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                          onSelect={() => exportActions.setCropModalOpen(true)}>
+                          Crop
+                        </DropdownMenuItem>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuPortal>
+                  </DropdownMenuSub>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                      Export Video
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuPortal>
+                      <DropdownMenuSubContent align="start">
+                        <DropdownMenuItem
+                          disabled={exportActions.isRendering}
+                          className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                          onSelect={exportActions.handleVideoExport}>
+                          WEBM 30FPS
+                        </DropdownMenuItem>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuPortal>
+                  </DropdownMenuSub>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                      Export Model
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuPortal>
+                      <DropdownMenuSubContent align="start">
+                        <DropdownMenuItem
+                          className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                          onSelect={() => exportActions.handle3DExport("stl")}>
+                          STL
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                          onSelect={() => exportActions.handle3DExport("glb")}>
+                          GLB
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                          onSelect={() => exportActions.handle3DExport("gltf")}>
+                          GLTF
+                        </DropdownMenuItem>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuPortal>
+                  </DropdownMenuSub>
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={() => setEmbedModalOpen(true)}>
+                    Get Embed
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={handleDownloadHtml}>
+                    Get HTML
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               {!showUploadUI && (
-                <button
-                  onClick={() => changeInputRef.current?.click()}
-                  className="text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
-                  title="Change SVG">
-                  Change
-                </button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      className="flex items-center gap-1 text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
+                      title="SVG menu">
+                      SVG
+                      <ChevronDown className="h-3 w-3 opacity-60" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem
+                      className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                      onSelect={() => changeInputRef.current?.click()}>
+                      Change
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="flex items-center gap-1 text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
+                    title="View menu">
+                    View
+                    <ChevronDown className="h-3 w-3 opacity-60" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuCheckboxItem
+                    checked={timelineVisible}
+                    onCheckedChange={() => setTimelineVisible((v) => !v)}
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                    Keyframes
+                    <DropdownMenuShortcut>T</DropdownMenuShortcut>
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={!settingsCollapsed}
+                    onCheckedChange={() => setSettingsCollapsed((c) => !c)}
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95">
+                    Render
+                    <DropdownMenuShortcut>W</DropdownMenuShortcut>
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    className="flex items-center gap-1 text-[12px] font-medium tracking-[0.08em] text-white/55 transition-colors duration-200 hover:text-white/90"
+                    title="About menu">
+                    About
+                    <ChevronDown className="h-3 w-3 opacity-60" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={() =>
+                      window.open(
+                        "https://github.com/BronyDust/make3d",
+                        "_blank",
+                        "noopener,noreferrer",
+                      )
+                    }>
+                    Source
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={() => setLicenseModalOpen(true)}>
+                    License
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-[12px] tracking-[0.04em] text-white/70 data-[highlighted]:text-white/95"
+                    onSelect={() => setCreditsModalOpen(true)}>
+                    Credits
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </nav>
           </div>
           <div className="flex items-center gap-2">
@@ -821,11 +1073,6 @@ export default function Home() {
               {/* ASCII effect overlay - real-time canvas samples WebGL canvas */}
               <AsciiOverlay sourceCanvasRef={canvasRef} />
 
-              {/* Keyframe timeline docked to the bottom of the viewport */}
-              <div className="absolute right-0 bottom-0 left-0 z-20">
-                <TimelinePanel />
-              </div>
-
               {isCompareMode && svgDataUrl && (
                 <>
                   {/* Before: flat SVG clipped to left of divider */}
@@ -879,11 +1126,11 @@ export default function Home() {
 
               {/* Premium loading overlay — shown on new SVG upload, fades out when ready */}
               <AnimatePresence>
-                {overlayVisible && (
+                {overlay.visible && (
                   <motion.div
                     className="absolute inset-0"
                     initial={{ opacity: 1 }}
-                    animate={{ opacity: overlayExiting ? 0 : 1 }}
+                    animate={{ opacity: overlay.exiting ? 0 : 1 }}
                     transition={{ duration: 0.65, ease: "easeInOut" }}>
                     <LoadingOverlay
                       svgContent={svgPreviewContent}
@@ -895,91 +1142,61 @@ export default function Home() {
             </div>
           )}
         </div>
+
+        {/* Keyframe timeline below the viewport (not overlapping it) */}
+        {svgData && !svgProcessingError && timelineVisible && <TimelinePanel />}
       </div>
 
       {/* GLASS CONTROLS PANEL — desktop flex sibling */}
       <div
-        className="hidden w-68 flex-col md:flex"
+        className={`hidden flex-col bg-[#0d0d12] md:flex ${
+          settingsCollapsed ? "w-9" : "w-68"
+        }`}
         style={{
-          background:
-            "linear-gradient(160deg, rgba(20,20,26,0.99) 0%, rgba(16,16,22,0.99) 60%, rgba(13,13,18,1) 100%)",
           borderLeft: "1px solid rgba(255,255,255,0.08)",
-          boxShadow:
-            "-8px 0 32px rgba(0,0,0,0.5), inset 1px 0 0 rgba(255,255,255,0.04)",
+          boxShadow: "inset 1px 0 0 rgba(255,255,255,0.04)",
         }}>
-        {/* Top shimmer line */}
-        <div
-          style={{
-            height: "1px",
-            flexShrink: 0,
-            background:
-              "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.14) 30%, rgba(255,255,255,0.07) 70%, transparent 100%)",
-          }}
-        />
-        {/* Panel header */}
-        <div
-          className="flex h-10 shrink-0 items-center justify-between px-4"
-          style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-          <div className="flex items-center gap-2">
+        {/* Collapsed: narrow vertical strip with just the expand toggle,
+            mirroring the timeline's collapse control */}
+        {settingsCollapsed ? (
+          <button
+            onClick={() => setSettingsCollapsed(false)}
+            className="flex h-9 w-full items-center justify-center text-white/40 transition-colors hover:text-white/80"
+            title="Show settings (W)">
+            <ChevronLeft size={14} />
+          </button>
+        ) : (
+          <>
+            {/* Top shimmer line */}
             <div
-              className="flex h-5 w-5 items-center justify-center rounded-sm"
               style={{
-                background: "rgba(255,255,255,0.06)",
-                border: "1px solid rgba(255,255,255,0.1)",
-              }}>
-              <svg width="11" height="11" viewBox="0 0 14 14" fill="none">
-                <polygon
-                  points="7,1.5 12,4.25 7,7 2,4.25"
-                  fill="rgba(255,255,255,0.92)"
-                />
-                <polygon
-                  points="7,7 12,4.25 12,9.75 7,12.5"
-                  fill="rgba(255,255,255,0.4)"
-                />
-                <polygon
-                  points="7,7 2,4.25 2,9.75 7,12.5"
-                  fill="rgba(255,255,255,0.16)"
-                />
-              </svg>
+                height: "1px",
+                flexShrink: 0,
+                background:
+                  "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.14) 30%, rgba(255,255,255,0.07) 70%, transparent 100%)",
+              }}
+            />
+            {/* Panel header */}
+            <div
+              className="flex h-10 shrink-0 items-center justify-between px-4"
+              style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+              <button
+                onClick={() => setSettingsCollapsed(true)}
+                className="text-white/40 transition-colors hover:text-white/80"
+                title="Hide settings (W)">
+                <ChevronRight size={14} />
+              </button>
             </div>
-            <span className="font-sans text-[13px] tracking-tight">
-              <span
-                style={{ color: "rgba(255,255,255,0.52)", fontWeight: 500 }}>
-                Make
-              </span>
-              <span
-                style={{ color: "rgba(255,255,255,0.96)", fontWeight: 700 }}>
-                3D
-              </span>
-            </span>
-          </div>
-          <span
-            className="max-w-27.5 truncate text-[11px] tracking-wide"
-            style={{ color: "rgba(255,255,255,0.28)" }}>
-            {fileName || "-"}
-          </span>
-        </div>
-        <div
-          className="flex-1 overflow-y-auto"
-          style={{ scrollbarWidth: "none" }}>
-          <MinimalControls
-            activeSection={activeSection}
-            onSectionChange={setActiveSection}
-          />
-        </div>
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}>
-          <MinimalExport
-            fileName={fileName}
-            modelGroupRef={modelGroupRef}
-            canvasRef={canvasRef}
-            activeSection={activeSection}
-            onSectionChange={setActiveSection}
-          />
-          <CodeExport
-            activeSection={activeSection}
-            onSectionChange={setActiveSection}
-          />
-        </div>
+            <div
+              className="flex-1 overflow-y-auto"
+              style={{ scrollbarWidth: "none" }}>
+              <MinimalControls
+                activeSection={activeSection}
+                onSectionChange={setActiveSection}
+              />
+            </div>
+          </>
+        )}
       </div>
 
       {/* CONTROLS PANEL - Mobile Overlay */}
@@ -1066,25 +1283,30 @@ export default function Home() {
                   onSectionChange={setActiveSection}
                 />
               </div>
-              <div
-                className="shrink-0"
-                style={{ borderTop: "1px solid rgba(255,255,255,0.05)" }}>
-                <MinimalExport
-                  fileName={fileName}
-                  modelGroupRef={modelGroupRef}
-                  canvasRef={canvasRef}
-                  activeSection={activeSection}
-                  onSectionChange={setActiveSection}
-                />
-                <CodeExport
-                  activeSection={activeSection}
-                  onSectionChange={setActiveSection}
-                />
-              </div>
             </motion.div>
           </>
         )}
       </AnimatePresence>
+
+      {/* Export modals (triggered from the File menu) */}
+      <CropModal
+        open={exportActions.cropModalOpen}
+        onClose={() => exportActions.setCropModalOpen(false)}
+        fileName={fileName}
+      />
+      <VideoResultModal />
+      <EmbedModal
+        open={embedModalOpen}
+        onClose={() => setEmbedModalOpen(false)}
+      />
+      <LicenseModal
+        open={licenseModalOpen}
+        onClose={() => setLicenseModalOpen(false)}
+      />
+      <CreditsModal
+        open={creditsModalOpen}
+        onClose={() => setCreditsModalOpen(false)}
+      />
     </main>
   );
 }

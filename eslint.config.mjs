@@ -2,7 +2,7 @@ import coreWebVitals from "eslint-config-next/core-web-vitals";
 import typescript from "eslint-config-next/typescript";
 
 /** @type {import("eslint").Linter.Config[]} */
-export default [
+const eslintConfig = [
   ...coreWebVitals,
   ...typescript,
   {
@@ -22,3 +22,5 @@ export default [
     },
   },
 ];
+
+export default eslintConfig;

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useThree, useFrame } from "@react-three/fiber";
+import { Canvas, useThree, useFrame } from "@react-three/fiber/legacy";
 import * as THREE from "three";
 import { Crop, Download, X } from "lucide-react";
 import { toast } from "sonner";
@@ -66,6 +66,7 @@ function CropCamera({
   // Same projection as the main viewport
   useEffect(() => {
     if (camera instanceof THREE.PerspectiveCamera && camera.fov !== fov) {
+      // eslint-disable-next-line react-hooks/immutability -- R3F live camera
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
@@ -84,6 +85,7 @@ function CropCamera({
       aspect > 0 &&
       camera.aspect !== aspect
     ) {
+      // eslint-disable-next-line react-hooks/immutability -- R3F live camera
       camera.aspect = aspect;
       camera.updateProjectionMatrix();
     }
@@ -215,6 +217,7 @@ function CropExposure() {
   const { gl } = useThree();
   const exposure = useEditorStore((s) => s.exposure);
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/immutability -- R3F live renderer
     gl.toneMappingExposure = exposure;
   }, [gl, exposure]);
   return null;
@@ -348,7 +351,6 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
             className="relative mx-auto cursor-grab border border-white/30 shadow-[0_0_0_1px_rgba(0,0,0,1),0_0_24px_rgba(255,255,255,0.06)] active:cursor-grabbing"
             style={previewStyle}>
             <Canvas
-              shadows="soft"
               camera={{ position: [0, 0, 150], fov: 50 }}
               dpr={
                 typeof window !== "undefined"
@@ -356,6 +358,7 @@ export function CropModal({ open, onClose, fileName }: CropModalProps) {
                   : 1.5
               }
               gl={{
+                shadows: true,
                 antialias: true,
                 outputColorSpace: "srgb",
                 toneMapping: THREE.AgXToneMapping,

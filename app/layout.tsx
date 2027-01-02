@@ -28,6 +28,7 @@ const clashGrotesk = LocalFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://make3d.app"),
   title: "Make3D - SVG to 3D in Seconds",
   description:
     "Transform any SVG into a stunning 3D model. Customize materials, lighting, and export in seconds. No code. No installs.",

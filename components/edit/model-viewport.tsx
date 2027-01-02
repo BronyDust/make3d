@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -51,6 +52,9 @@ export function ModelViewport({
   canvasRef,
   containerRef,
 }: ModelViewportProps) {
+  // Refs cannot be read during render; mirror the container element in state
+  // via a ref callback so the tooltip can use it
+  const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
   const render = () => {
     if (svgProcessingError)
       return <ModelErrorState error={svgProcessingError} />;
@@ -84,7 +88,12 @@ export function ModelViewport({
   };
 
   return (
-    <div className="relative grow" ref={containerRef}>
+    <div
+      className="relative grow"
+      ref={(el) => {
+        containerRef.current = el;
+        setContainerEl(el);
+      }}>
       {render()}
       {isFullscreen && isFullscreenSupported && !isIOS && (
         <div className="pointer-events-none absolute inset-0">
@@ -106,7 +115,7 @@ export function ModelViewport({
                 align="center"
                 sideOffset={10}
                 className="z-[99999] px-4 text-sm"
-                container={containerRef.current || undefined}>
+                container={containerEl || undefined}>
                 Exit fullscreen
               </TooltipContent>
             </Tooltip>

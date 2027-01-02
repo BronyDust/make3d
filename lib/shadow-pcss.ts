@@ -157,6 +157,143 @@ float PCSSPointShadow(sampler2D shadowMap, vec3 bd3D, float dp, float texelSizeY
 }
 `;
 
+// Penumbra half-width for a blocker `gap` units in front of the receiver, at
+// softness 1: WIDTH_MAX * gap / (gap + WIDTH_GAP). It saturates instead of
+// growing linearly, so a thick extrusion far from the plate still keeps a
+// readable shadow (gap 10 → 2.5 units, 35 → 5.4, 140 → 8.2) while a crisp
+// contact shadow stays crisp. Lower softness scales it down proportionally
+const PCSS_WIDTH_MAX = 10.0;
+const PCSS_WIDTH_GAP = 30.0;
+// The same curve, much wider, for the ambient-occlusion pass: how far around
+// the model the plate loses scattered light (gap 10 → 6.5, 35 → 12.5)
+const PCSS_AO_WIDTH_MAX = 26.0;
+const PCSS_AO_WIDTH_GAP = 30.0;
+// Store softness 0–1 from shadowSoftnessToSize's 2..60
+const pcssSoftnessOfSize = (size: number) =>
+  Math.min(1, Math.max(0, (size - 2) / 58));
+// Penumbra half-width (world units) a blocker at `gap` produces
+const pcssPenumbra = (max: number, half: number, gap: number) =>
+  (max * gap) / (gap + half) + 0.5;
+
+// The blocker search widens through concentric rings, each wide enough to
+// cover the penumbra of a blocker up to its gap; it stops at the first ring
+// that finds one, so a receiver far from any shadow never pays for the
+// widest search (and never picks up distant blockers as grain)
+const PCSS_SEARCH_GAPS = [18, 60, 140];
+const PCSS_SEARCH_TAPS = [8, 10, 12];
+// Bisection steps for the blocker depth: 140 units / 2^6 ≈ 2 units
+const PCSS_BISECT_STEPS = 6;
+
+// Three ≥ 0.188 samples point-light shadows through a samplerCubeShadow:
+// the depth test happens in hardware, so raw occluder depth can't be read
+// and the classic PCSS blocker search is impossible. But a compare at ANY
+// reference depth is free, so the occluder depth along a blocked direction
+// is recovered by bisection: a probe stays "blocked" while its reference
+// point is behind the occluder. Depth values are the face camera's
+// non-linear depth (far / range − near·far / range·viewZ); larger = nearer
+// to the light. They are converted here to and from a world distance.
+//
+// The penumbra width is a share of the receiver–occluder gap (not an angle),
+// so moving the light further away keeps the blur instead of shrinking it.
+const pcssPointGlsl = () => {
+  const [t0, t1, t2] = PCSS_SEARCH_TAPS;
+  return `
+// searchRadii: widest penumbra per blocker-search ring, in world units at
+// the receiver; widthMax/widthGap: the saturating penumbra curve; widthScale:
+// the softness share of it
+float pcssPointShadowImpl( samplerCubeShadow shadowMap, vec3 bd3D, float lightDistance, float depthA, float depthB, vec3 searchRadii, float widthMax, float widthGap, float widthScale ) {
+  vec3 absDir = abs( bd3D );
+  vec3 tangent = absDir.x > absDir.z ? vec3( 0.0, 1.0, 0.0 ) : vec3( 1.0, 0.0, 0.0 );
+  tangent = normalize( cross( bd3D, tangent ) );
+  vec3 bitangent = cross( bd3D, tangent );
+  float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;
+
+  float blockerSum = 0.0;
+  float blockers = 0.0;
+  for ( int ring = 0; ring < ${PCSS_SEARCH_GAPS.length}; ring ++ ) {
+    int taps = ring == 0 ? ${t0} : ( ring == 1 ? ${t1} : ${t2} );
+    // tangent-space offsets are angles: world width / distance to the light
+    float radius = ( ring == 0 ? searchRadii.x : ( ring == 1 ? searchRadii.y : searchRadii.z ) ) / lightDistance;
+    for ( int i = 0; i < taps; i ++ ) {
+      vec2 offset = vogelDiskSample( i, taps, phi + float( ring ) * 2.1 ) * radius;
+      vec3 dir = bd3D + ( tangent * offset.x + bitangent * offset.y );
+      if ( pcssPointCompare( shadowMap, dir, depthA, depthB, lightDistance, lightDistance ) < 0.5 ) {
+        blockerSum += pcssPointBlockerDepth( shadowMap, dir, depthA, depthB, lightDistance, lightDistance );
+        blockers += 1.0;
+      }
+    }
+    if ( blockers > 0.0 ) {
+      break;
+    }
+  }
+  if ( blockers == 0.0 ) {
+    return 1.0;
+  }
+  float gap = lightDistance - blockerSum / blockers;
+  // saturating penumbra (see PCSS_WIDTH_MAX); the +0.5 keeps a crisp edge antialiased
+  float width = widthScale * widthMax * gap / ( gap + widthGap ) + 0.5;
+  float radius = width / lightDistance;
+  // wider penumbrae spread the same tap density over more pixels
+  int taps = int( clamp( 8.0 + width * 6.0, 8.0, 64.0 ) );
+  float shadow = 0.0;
+  for ( int i = 0; i < taps; i ++ ) {
+    vec2 offset = vogelDiskSample( i, taps, phi + 1.3 ) * radius;
+    vec3 dir = bd3D + ( tangent * offset.x + bitangent * offset.y );
+    shadow += pcssPointCompare( shadowMap, dir, depthA, depthB, lightDistance, lightDistance );
+  }
+  return shadow / float( taps );
+}
+`;
+};
+
+const pcssSearchRadii = (max: number, half: number) => {
+  const r = PCSS_SEARCH_GAPS.map((g) => pcssPenumbra(max, half, g).toFixed(2));
+  return `vec3( ${r.join(", ")} )`;
+};
+
+export const hardwareComparePointShadowGLSL = (size: number) => {
+  const softness = pcssSoftnessOfSize(size).toFixed(4);
+  return `
+#define PCSS_POINT_SHADOWS
+#define PCSS_SOFTNESS float(${softness})
+#define PCSS_AO_STRENGTH 0.8
+#define PCSS_AO_GAMMA 0.6
+float pcssPointCompare( samplerCubeShadow shadowMap, vec3 dir, float depthA, float depthB, float lightDistance, float dist ) {
+  vec3 absDir = abs( dir );
+  float viewZ = dist * max( max( absDir.x, absDir.y ), absDir.z ) / length( dir );
+  float dp = depthA + depthB * lightDistance / viewZ;
+  return texture( shadowMap, vec4( dir, dp ) );
+}
+// dist is known to be blocked: walk towards the light until the probe is lit
+float pcssPointBlockerDepth( samplerCubeShadow shadowMap, vec3 dir, float depthA, float depthB, float lightDistance, float dist ) {
+  float lo = dist;
+  float hi = max( lightDistance - ${PCSS_SEARCH_GAPS[2].toFixed(1)}, 1.0 );
+  if ( pcssPointCompare( shadowMap, dir, depthA, depthB, lightDistance, hi ) < 0.5 ) {
+    return hi;
+  }
+  for ( int i = 0; i < ${PCSS_BISECT_STEPS}; i ++ ) {
+    float mid = 0.5 * ( lo + hi );
+    if ( pcssPointCompare( shadowMap, dir, depthA, depthB, lightDistance, mid ) < 0.5 ) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return 0.5 * ( lo + hi );
+}
+${pcssPointGlsl()}
+// 1 = fully lit, 0 = fully shadowed
+float pcssPointShadow( samplerCubeShadow shadowMap, vec3 bd3D, float lightDistance, float depthA, float depthB ) {
+  return pcssPointShadowImpl( shadowMap, bd3D, lightDistance, depthA, depthB, ${pcssSearchRadii(PCSS_WIDTH_MAX, PCSS_WIDTH_GAP)}, ${PCSS_WIDTH_MAX.toFixed(1)}, ${PCSS_WIDTH_GAP.toFixed(1)}, PCSS_SOFTNESS );
+}
+// Same, as a wide halo: how much of the scattered light around the shadow
+// the model blocks (1 = none). Used by the plate as contact darkening
+float pcssPointOcclusion( samplerCubeShadow shadowMap, vec3 bd3D, float lightDistance, float depthA, float depthB ) {
+  return pcssPointShadowImpl( shadowMap, bd3D, lightDistance, depthA, depthB, ${pcssSearchRadii(PCSS_AO_WIDTH_MAX, PCSS_AO_WIDTH_GAP)}, ${PCSS_AO_WIDTH_MAX.toFixed(1)}, ${PCSS_AO_WIDTH_GAP.toFixed(1)}, 1.0 );
+}
+`;
+};
+
 // Patches three's shadowmap chunk. Three 0.188 rewrote the shadow pipeline:
 // planar shadows use sampler2DShadow and point shadows samplerCubeShadow —
 // depth comparison happens in hardware, so the classic PCSS blocker search
@@ -176,39 +313,23 @@ export const patchShadowChunk = (
 
   // ── three ≥ 0.188 pipeline (hardware depth-compare shadow samplers) ──
   if (!chunk.includes("unpackRGBAToDepth")) {
-    // Softness 0–1 maps through shadowSoftnessToSize (2..60); a radius
-    // multiplier of size/10 gives 0.2× (crisp) to 6× (very soft)
-    const radiusScale = (size / 10).toFixed(2);
-    const tapCount = Math.max(5, samples | 0);
-    const out = [
-      // planar (PCF/PCF_SOFT branches): widen the vogel disk radius
-      [
-        "vec2 radius = shadowRadius * texelSize;",
-        `vec2 radius = shadowRadius * texelSize * float(${radiusScale});`,
-      ],
-      // point (samplerCubeShadow): widen the direction-space offsets
-      [
-        "float texelSize = shadowRadius / shadowMapSize.x;",
-        `float texelSize = shadowRadius / shadowMapSize.x * float(${radiusScale});`,
-      ],
-      // point: raise the tap count from the built-in 5
-      [
-        "for ( int i = 0; i < 5; i ++ ) {",
-        `for ( int i = 0; i < ${tapCount}; i ++ ) {`,
-      ],
-      [
-        "vogelDiskSample( i, 5, phi )",
-        `vogelDiskSample( i, ${tapCount}, phi )`,
-      ],
-      [
-        "shadow *= 0.2;",
-        `shadow *= ${tapCount > 0 ? (1 / tapCount).toFixed(4) : "0.2"};`,
-      ],
-    ] as const;
-    let scaled = chunk;
-    for (const [from, to] of out) {
-      scaled = scaled.split(from).join(to);
-    }
+    // needs vogelDiskSample / interleavedGradientNoise, declared just above
+    // the point-light shadow function in this chunk
+    const glsl = hardwareComparePointShadowGLSL(size);
+    let scaled = chunk.replace(
+      "float getPointShadow( samplerCubeShadow",
+      glsl + "\nfloat getPointShadow( samplerCubeShadow",
+    );
+    // point light: hand the receiver over to the PCSS function
+    scaled = scaled.replace(
+      "float texelSize = shadowRadius / shadowMapSize.x;",
+      `return pcssPointShadow( shadowMap, bd3D, lightDistance, depthA, depthB );\n\t\t\tfloat texelSize = shadowRadius / shadowMapSize.x;`,
+    );
+    // planar (PCF/PCF_SOFT): widen the vogel disk radius
+    scaled = scaled.replace(
+      "vec2 radius = shadowRadius * texelSize;",
+      `vec2 radius = shadowRadius * texelSize * float(${(size / 10).toFixed(2)});`,
+    );
     // Marker comment keeps the idempotency guard working for this path
     return scaled.replace(
       "#ifdef USE_SHADOWMAP",
