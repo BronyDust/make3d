@@ -11,6 +11,7 @@
     "dev": "next dev --turbopack",
     "build": "if [ \"$NODE_ENV\" != \"production\" ]; then bunx prettier --write .; fi && next build --turbopack",
     "start": "next start",
+    "build:static": "bun scripts/build-static.mjs",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
@@ -36,7 +37,6 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "^3.0.1",
-    "@vercel/functions": "^4.0.10",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
