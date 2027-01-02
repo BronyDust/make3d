@@ -267,12 +267,6 @@ The full text is available in the application under **About → License**.
 
 ---
 
-## Contributing
-
-Pull requests are welcome. For major changes, open an issue first to discuss the direction. Please read [CONTRIBUTING.md](./CONTRIBUTING.md) before submitting.
-
----
-
 <div align="center">
 
 If you find Make3D useful, give it a star and share it with others.
