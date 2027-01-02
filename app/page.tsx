@@ -1138,63 +1138,6 @@ export default function Home() {
             title="Hide settings (W)">
             <ChevronRight size={14} />
           </button>
-          <span
-            className="max-w-27.5 truncate text-[11px] tracking-wide"
-            style={{ color: "rgba(255,255,255,0.28)" }}>
-            {fileName || "-"}
-          </span>
-        </div>
-        {/* Top shimmer line */}
-        <div
-          style={{
-            height: "1px",
-            flexShrink: 0,
-            background:
-              "linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.14) 30%, rgba(255,255,255,0.07) 70%, transparent 100%)",
-          }}
-        />
-        {/* Panel header */}
-        <div
-          className="flex h-10 shrink-0 items-center justify-between px-4"
-          style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
-          <div className="flex items-center gap-2">
-            <div
-              className="flex h-5 w-5 items-center justify-center rounded-sm"
-              style={{
-                background: "rgba(255,255,255,0.06)",
-                border: "1px solid rgba(255,255,255,0.1)",
-              }}>
-              <svg width="11" height="11" viewBox="0 0 14 14" fill="none">
-                <polygon
-                  points="7,1.5 12,4.25 7,7 2,4.25"
-                  fill="rgba(255,255,255,0.92)"
-                />
-                <polygon
-                  points="7,7 12,4.25 12,9.75 7,12.5"
-                  fill="rgba(255,255,255,0.4)"
-                />
-                <polygon
-                  points="7,7 2,4.25 2,9.75 7,12.5"
-                  fill="rgba(255,255,255,0.16)"
-                />
-              </svg>
-            </div>
-            <span className="font-sans text-[13px] tracking-tight">
-              <span
-                style={{ color: "rgba(255,255,255,0.52)", fontWeight: 500 }}>
-                Make
-              </span>
-              <span
-                style={{ color: "rgba(255,255,255,0.96)", fontWeight: 700 }}>
-                3D
-              </span>
-            </span>
-          </div>
-          <span
-            className="max-w-27.5 truncate text-[11px] tracking-wide"
-            style={{ color: "rgba(255,255,255,0.28)" }}>
-            {fileName || "-"}
-          </span>
         </div>
         <div
           className="flex-1 overflow-y-auto"
