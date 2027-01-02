@@ -20,8 +20,6 @@
 
 <br/>
 
-https://github.com/user-attachments/assets/eaa35f10-2635-4595-8841-2f094c7cbcbe
-
 Make3D is an open-source browser editor that turns SVG files into 3D models with PBR materials, a fully controllable light, stylized effects, a keyframe timeline, and export to images, video, 3D files, or a standalone HTML snippet. There are no accounts and no server uploads: the model is built, rendered, animated, and encoded on your machine.
 
 Make3D builds on a line of three projects: Vecto3D by Lakshay Bhushan, Make3D by amaancoderx, and the current version forked from it by Sergey Ivanov (thesol.ru). See [Credits](#credits) and [License](#license).
